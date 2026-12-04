@@ -120,5 +120,4 @@ $ICON_PLIST
 </dict>
 </plist>
 EOF
-
 echo "Built $RELEASE_DIR/$APP — open it with: open $RELEASE_DIR/$APP"
