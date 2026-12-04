@@ -3,8 +3,8 @@
 # minimal .app bundle.
 # Usage: ./make-app.sh [dev|prod] [--universal]
 #
-#   dev         -> Protem-dev.app (io.github.depthoffocus.protem.dev)
-#   prod        -> Protem.app     (io.github.depthoffocus.protem) [default]
+#   dev         -> release/Protem-dev.app (io.github.depthoffocus.protem.dev)
+#   prod        -> release/Protem.app     (io.github.depthoffocus.protem) [default]
 #   --universal Build a universal (arm64 + x86_64) binary
 set -eu
 cd "$(dirname "$0")"
@@ -22,6 +22,7 @@ for arg in "$@"; do
     esac
 done
 MODE="${MODE:-prod}"
+RELEASE_DIR="release"
 
 case "$MODE" in
     dev)
@@ -51,20 +52,20 @@ if [ -z "$VERSION" ] || [ -z "$COPYRIGHT" ]; then
     exit 1
 fi
 
-rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS"
+rm -rf "$RELEASE_DIR/$APP"
+mkdir -p "$RELEASE_DIR/$APP/Contents/MacOS"
 
 if [ "$UNIVERSAL" -eq 1 ]; then
     # Build each slice into its own scratch directory, then combine with lipo.
     swift build -c "$CONFIG" --triple arm64-apple-macosx --scratch-path .build/universal-arm64
     swift build -c "$CONFIG" --triple x86_64-apple-macosx --scratch-path .build/universal-x86_64
     lipo -create \
-        -output "$APP/Contents/MacOS/Protem" \
+        -output "$RELEASE_DIR/$APP/Contents/MacOS/Protem" \
         ".build/universal-arm64/$CONFIG/Protem" \
         ".build/universal-x86_64/$CONFIG/Protem"
 else
     swift build -c "$CONFIG"
-    cp .build/$CONFIG/Protem "$APP/Contents/MacOS/Protem"
+    cp .build/$CONFIG/Protem "$RELEASE_DIR/$APP/Contents/MacOS/Protem"
 fi
 
 # --- App icon -----------------------------------------------------------
@@ -85,14 +86,14 @@ if [ -f "$ICON_SRC" ]; then
         sips -z "${spec%% *}" "${spec%% *}" "$ICON_SRC" \
              --out "$ICONSET/${spec##* }.png" >/dev/null
     done
-    mkdir -p "$APP/Contents/Resources"
-    iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+    mkdir -p "$RELEASE_DIR/$APP/Contents/Resources"
+    iconutil -c icns "$ICONSET" -o "$RELEASE_DIR/$APP/Contents/Resources/AppIcon.icns"
     rm -rf "$ICON_TMP"
     ICON_PLIST="    <key>CFBundleIconFile</key>
     <string>AppIcon</string>"
 fi
 
-cat > "$APP/Contents/Info.plist" <<EOF
+cat > "$RELEASE_DIR/$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -120,4 +121,4 @@ $ICON_PLIST
 </plist>
 EOF
 
-echo "Built $APP — open it with: open $APP"
+echo "Built $RELEASE_DIR/$APP — open it with: open $RELEASE_DIR/$APP"
