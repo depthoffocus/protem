@@ -1,4 +1,4 @@
-# Protem  
+# Protem - a macOS menu bar script runner
 
 
 ![Screenshot of all main windows of the app](docs/protem-screenshot.png)
