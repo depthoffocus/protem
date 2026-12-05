@@ -35,7 +35,7 @@ Protem runs only one task at a time, but a task script can start various command
   
 In the log viewer you can then filter/highlight the output by searching for lines starting with e.g. `TASK1:`  
   
-Environment variables are set before the shell runs, but your own `zshrc` etc. will not run. So if you have any variables you want to include you might wish to source them, e.g.:  
+Environment variables are set before the shell runs, but your own `.zshrc` etc. will not run. So if you have any variables you want to include you might wish to source them, e.g.:  
   
 ```sh
 source ~/.local/bin/env
