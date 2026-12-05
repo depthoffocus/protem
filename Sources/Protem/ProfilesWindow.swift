@@ -139,7 +139,7 @@ final class ProfilesWindow: NSObject, NSWindowDelegate {
            let id = UUID(uuidString: idString) {
             loadedActiveID = id
         }
-        if let id = loadedActiveID, !loadedProfiles.contains(where: { $0.id == id }) {
+        if loadedActiveID == nil || !loadedProfiles.contains(where: { $0.id == loadedActiveID }) {
             loadedActiveID = loadedProfiles.first?.id
         }
 
