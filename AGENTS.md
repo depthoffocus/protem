@@ -40,7 +40,6 @@ both the incremental and full-render paths.
 
 ## Building and running
 
-- `swift build` must run **unsandboxed**: SwiftPM's internal `sandbox-exec` (used for manifest compilation) is blocked by the terminal sandbox, so sandboxed builds fail with `sandbox-exec: sandbox_apply: Operation not permitted`. This is an environment limitation, not a code problem.
 - The linker warnings `search path '/Library/Developer/CommandLineTools/Developer/usr/lib' not found` (and the `.../Library/Frameworks` variant) are pre-existing and harmless; ignore them.
 - Run with `swift run`
 
@@ -64,4 +63,3 @@ Example: `NSMenuItem.sectionHeader(title:)` is a macOS 14+ class factory for non
 ## Documentation
 
 - Do **not** edit `README.md`: the user maintains it as a focused document for humans. Suggest any amendments in your final message so the user can update it themselves.
--
