@@ -26,14 +26,14 @@ cd /Users/yourname/html
 Protem runs only one task at a time, but a task script can start various commands simultaneously with a pattern like this:  
   
 ```sh
-/some/path/bin/task_one   2>&1 | sed 's/^/TASK1: /' > task1.log &
-/some/path/bin/task_two   2>&1 | sed 's/^/TASK2: /' > task2.log &
-/some/path/bin/task_three 2>&1 | sed 's/^/TASK3: /' > task3.log &
+/some/path/bin/task_one   2>&1 | sed 's/^/TASK1: /' &
+/some/path/bin/task_two   2>&1 | sed 's/^/TASK2: /' &
+/some/path/bin/task_three 2>&1 | sed 's/^/TASK3: /' &
 ```
   
 *(You do not need to add* `wait` *at the end; Protem handles that for you in a shell wrapper that also handles cleanly shutting down background tasks)*  
   
-In the log viewer you can then temporarily filter/highlight the output by searching for lines starting with e.g. `TASK1:`  
+In the log viewer you can then filter/highlight the output by searching for lines starting with e.g. `TASK1:`  
   
 Environment variables are set before the shell runs, but your own `zshrc` etc. will not run. So if you have any variables you want to include you might wish to source them, e.g.:  
   
