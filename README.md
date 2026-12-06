@@ -10,7 +10,7 @@ You may find it useful if you are tinkering with different LLM servers, running 
   
 You can:  
   
-- “tail” the log in the **Log Monitor** with simplified highlighting and filtering (show only matching rows, exclude matching rows)  
+- “tail” the log in the **Log Monitor** with simplified highlighting and filtering (show only matching rows, exclude matching rows), which also has a button to reveal the log folder in Finder
 - choose to reset or rotate a few copies of the log on task startup,  
 - configure environment variables (and use them in your script, `$FOO`, `$BAR` etc.),
 - set Protem to open at login *(though at the moment its task does not start until you start it)*,
@@ -72,4 +72,4 @@ I may make improvements or add things as I need them. But you should feel free t
 
 ## Building
 
-Build with: `swift build`; run with `swift run`. You can build the `.app` bundle with `make-app.sh`; check out the comments at the top of that script for command line arguments.
+Build with: `swift build`; run with `swift run`. You can build the `.app` bundle with `make-app.sh`; check out the comments at the top of that script for command line arguments. Building may require the macOS 27.2 developer tools.
