@@ -2,25 +2,55 @@ import Foundation
 
 final class LogManager {
     /// How the previous run's log is handled when the task starts:
-    /// leave it in place, archive it (keeping up to N old logs), or
-    /// discard it.
-    enum RotationMode: Int {
-        case none = 0
-        case keepOne = 1
-        case keepTwo = 2
-        case keepThree = 3
-        /// Discard the previous run's log without archiving it. Raw value
-        /// 4 (not 3) so preferences stored by earlier versions stay valid.
-        case reset = 4
+    /// leave it in place, discard it, or archive it (keeping up to N old
+    /// logs).
+    enum RotationMode: Equatable {
+        /// Leave the existing log in place; the new run overwrites it,
+        /// so shorter tasks can share one log across runs.
+        case none
+        /// Discard the previous run's log without archiving it.
+        case reset
+        /// Archive the previous run's log, keeping at most `n` old logs.
+        case keep(Int)
+
+        /// The highest keep count offered in the menu.
+        static let maxKeep = 3
+
+        /// The number of old logs this mode keeps, or nil for the
+        /// non-archiving modes.
+        var keepCount: Int? {
+            if case .keep(let n) = self { return n }
+            return nil
+        }
+
+        var rawValue: Int {
+            switch self {
+            case .none: return 0
+            case .reset: return -1
+            case .keep(let n): return n
+            }
+        }
+
+        /// Raw value -1 (not 4) for reset: earlier versions stored 4 for
+        /// reset, and the getter remaps it, which frees 4 to mean
+        /// "keep 4".
+        init?(rawValue: Int) {
+            switch rawValue {
+            case 0: self = .none
+            case -1: self = .reset
+            case 1...: self = .keep(rawValue)
+            default: return nil
+            }
+        }
     }
 
     private static let defaultsKey = "logRotationMode"
-    private static let defaultMode: RotationMode = .keepThree
+    private static let defaultMode: RotationMode = .keep(3)
 
     private let directory: URL
     var currentLogURL: URL { directory.appendingPathComponent("task.log") }
 
-    /// The rotation preference. Defaults to `.keepThree` until the user picks
+    /// The rotation preference. Defaults to `.keep(3)` until the user picks
     /// a different option in the menu.
     var rotationMode: RotationMode {
         get {
@@ -28,7 +58,14 @@ final class LogManager {
             guard defaults.object(forKey: Self.defaultsKey) != nil else {
                 return Self.defaultMode
             }
-            return RotationMode(rawValue: defaults.integer(forKey: Self.defaultsKey)) ?? Self.defaultMode
+            let stored = defaults.integer(forKey: Self.defaultsKey)
+            // 4 meant reset in earlier versions (keep counts start at 1, so
+            // 4 was unreachable as a keep count); remap it once.
+            if stored == 4 {
+                defaults.set(RotationMode.reset.rawValue, forKey: Self.defaultsKey)
+                return .reset
+            }
+            return RotationMode(rawValue: stored) ?? Self.defaultMode
         }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: Self.defaultsKey) }
     }
@@ -65,7 +102,7 @@ final class LogManager {
             fm.createFile(atPath: currentLogURL.path, contents: nil)
             return currentLogURL
 
-        case .keepOne, .keepTwo, .keepThree:
+        case .keep(let n):
             if fm.fileExists(atPath: currentLogURL.path) {
                 let fmt = DateFormatter()
                 fmt.dateFormat = "yyyy-MM-dd_HH-mm-ss"
@@ -73,7 +110,7 @@ final class LogManager {
                 try fm.moveItem(at: currentLogURL, to: archive)
             }
             fm.createFile(atPath: currentLogURL.path, contents: nil)
-            pruneOldLogs(keeping: rotationMode.rawValue)
+            pruneOldLogs(keeping: n)
             return currentLogURL
         }
     }
