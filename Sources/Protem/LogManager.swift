@@ -14,7 +14,7 @@ final class LogManager {
         case keep(Int)
 
         /// The highest keep count offered in the menu.
-        static let maxKeep = 3
+        static let maxKeep = 10
 
         /// The number of old logs this mode keeps, or nil for the
         /// non-archiving modes.
