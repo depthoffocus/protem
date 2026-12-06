@@ -427,7 +427,7 @@ private final class KeepLogsView: NSView {
             keepLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
 
             valueLabel.leadingAnchor.constraint(equalTo: keepLabel.trailingAnchor, constant: 6),
-            valueLabel.widthAnchor.constraint(equalToConstant: 24),
+            valueLabel.widthAnchor.constraint(equalToConstant: 14),
             valueLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
 
             logsLabel.leadingAnchor.constraint(equalTo: valueLabel.trailingAnchor, constant: 6),
