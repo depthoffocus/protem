@@ -15,7 +15,7 @@ enum AppInfo {
     static let copyright = "© 2026 Michael Houghton / Depth of Focus Ltd"
 
     /// Project homepage, linked from the About panel's credits.
-    static let homepageURL = URL(string: "https://protem.depthoffocus.github.io/")!
+    static let homepageURL = URL(string: "https://github.com/depthoffocus/protem/")!
 
     static var isDev: Bool {
         #if DEBUG
