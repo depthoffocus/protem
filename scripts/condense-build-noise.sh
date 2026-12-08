@@ -5,6 +5,7 @@
 #  - truncate FixIt(...) blobs
 LD_NOISE='ld: warning: search path .*CommandLineTools.*not found'
 
+grep -vE '^\[[0-9][^]]*\]' | \
 grep -vE "$LD_NOISE" | awk '
   match($0, /Command line:/) {
     print substr($0, 1, RSTART - 1)
