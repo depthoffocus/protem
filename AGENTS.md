@@ -52,20 +52,12 @@ both the incremental and full-render paths.
 | `make help`         | List all targets (default goal)                        |
 
 `make build` and `make run` have an `-unfiltered` variant (e.g. `make build-unfiltered`)
-that shows raw tool output.
+that shows raw tool output. Use the unfiltered versions only if you need full diagnostics.
 
 ## Rules
-- follow the indendation scheme used in the code.
-- **Use the condensed targets by default.** They strip known-noise linker
-  warnings and SwiftDriver "Command line:" dumps to save tokens, while
-  preserving exit statuses: a non-zero exit means a real failure.
-- **If a condensed build fails and the reason isn't obvious**, re-run the
-  `-unfiltered` variant to see full diagnostics. Builds are incremental,
-  so this is cheap.
-- **Run `make lint`  before finishing** a task; run `make format` to fix issues. 
+- **Run `make lint`  before finishing** a code change task; you can run `make format` to fix issues. 
   If continuing with additional tasks, re-read any file that may have been changed.
-- **The `.app` bundle is produced by `make-app.sh`** (invoked via
-  `make app`); don't invoke the script directly unless debugging it.
+- Don't rebuild the app bundles without asking first
 
 ## Build flavors (dev vs prod)
 
