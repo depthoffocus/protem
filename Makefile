@@ -24,10 +24,10 @@ build-unfiltered:   ## Debug build with raw, unfiltered output
 	swift build
 
 app:     ## Same, with raw unfiltered output
-	./scripts/make-app.sh --universal
+	./scripts/make-app.sh --universal 2>&1 | scripts/condense-build-noise.sh; exit $${PIPESTATUS[0]}
 
 app-dev:     ## Same, with raw unfiltered output
-	./scripts/make-app.sh dev
+	./scripts/make-app.sh dev 2>&1 | scripts/condense-build-noise.sh; exit $${PIPESTATUS[0]}
 
 run:                ## Build and run (condensed output, exit status preserved)
 	swift run 2>&1 | scripts/condense-build-noise.sh; exit $${PIPESTATUS[0]}
@@ -39,4 +39,4 @@ lint:               ## Check formatting without modifying files
 	swift format lint --recursive --strict .
 
 clean:              ## Remove build artifacts
-	rm -rf .build
+	rm -rf .build; rm -rf release/*

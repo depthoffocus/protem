@@ -7,7 +7,8 @@
 #   prod        -> release/Protem.app     (io.github.depthoffocus.protem) [default]
 #   --universal Build a universal (arm64 + x86_64) binary
 set -eu
-cd "$(dirname "$0")"
+# we are in a scripts/ subdirectory
+cd "$(dirname "$0")/../"
 
 MODE=""
 UNIVERSAL=0
