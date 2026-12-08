@@ -270,13 +270,16 @@ final class ProfilesWindow: NSObject, NSWindowDelegate {
     }
 
     /// The app is a menu-bar accessory with no main menu, so the standard
-    /// editing commands have no menu items whose key equivalents would fire
-    /// them. Installing a minimal Edit menu makes cut/copy/paste work in the
-    /// editor. The menu itself is never displayed; it only serves the
-    /// responder chain.
+    /// commands have no menu items whose key equivalents would fire them.
+    /// Installing a minimal menu makes cut/copy/paste work in the editor and
+    /// ⌘W close the key window (the log viewer or this one). The menu itself
+    /// is never displayed; it only serves the responder chain.
     private static func installEditMenuIfNeeded() {
         let app = NSApplication.shared
         guard app.mainMenu == nil else { return }
+
+        let fileMenu = NSMenu(title: "File")
+        fileMenu.addItem(NSMenuItem(title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
 
         let editMenu = NSMenu(title: "Edit")
         editMenu.addItem(NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"))
@@ -288,9 +291,11 @@ final class ProfilesWindow: NSObject, NSWindowDelegate {
         editMenu.addItem(NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
 
         let mainMenu = NSMenu()
-        let editItem = NSMenuItem()
-        editItem.submenu = editMenu
-        mainMenu.addItem(editItem)
+        for menu in [fileMenu, editMenu] {
+            let item = NSMenuItem()
+            item.submenu = menu
+            mainMenu.addItem(item)
+        }
         app.mainMenu = mainMenu
     }
 
