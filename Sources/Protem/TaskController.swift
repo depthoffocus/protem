@@ -81,7 +81,11 @@ final class TaskController {
     let status = posix_spawn(&pid, "/bin/sh", &acts, &attr, &cargv, envp)
     // posix_spawn has already copied the strings into the child, so the
     // temporary C strings can be released.
-    envp.forEach { if let p = $0 { free(p) } }
+    for p in envp {
+      if let p {
+        free(p)
+      }
+    }
     guard status == 0 else {
       throw TaskError.spawnFailed(status)
     }
