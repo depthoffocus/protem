@@ -1,11 +1,14 @@
 #!/bin/sh
 # Builds a binary (debug for dev, release for prod) and wraps it in a
-# minimal .app bundle.
+# minimal .app bundle, then zips the bundle for distribution.
 # Usage: ./make-app.sh [dev|prod] [--universal]
 #
 #   dev         -> release/Protem-dev.app (io.github.depthoffocus.protem.dev)
 #   prod        -> release/Protem.app     (io.github.depthoffocus.protem) [default]
 #   --universal Build a universal (arm64 + x86_64) binary
+#
+# The bundle is also archived as:
+#   release/protem[-dev]-<version>[-universal].zip
 set -eu
 # we are in a scripts/ subdirectory
 cd "$(dirname "$0")/../"
@@ -121,4 +124,22 @@ $ICON_PLIST
 </dict>
 </plist>
 EOF
+# --- Zip archive --------------------------------------------------------
+# Name the archive after the build parameters: protem (or protem-dev) for the
+# mode, the version from AppInfo, and a -universal suffix when applicable.
+if [ "$MODE" = "dev" ]; then
+    ZIP_BASE="protem-dev"
+else
+    ZIP_BASE="protem"
+fi
+ZIP_NAME="$ZIP_BASE-$VERSION"
+if [ "$UNIVERSAL" -eq 1 ]; then
+    ZIP_NAME="$ZIP_NAME-universal"
+fi
+ZIP_FILE="$RELEASE_DIR/$ZIP_NAME.zip"
+rm -f "$ZIP_FILE"
+# Zip from inside release/ so the archive's top level is the .app bundle.
+(cd "$RELEASE_DIR" && zip -r -X -q "$ZIP_NAME.zip" "$APP")
+
 echo "Built $RELEASE_DIR/$APP — open it with: open $RELEASE_DIR/$APP"
+echo "Zipped $ZIP_FILE"
