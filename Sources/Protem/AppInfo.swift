@@ -8,7 +8,7 @@ enum AppInfo {
     /// The app's version, e.g. "0.1.0". The single source of truth:
     /// `make-app.sh` extracts this into the bundle's
     /// `CFBundleShortVersionString`, so the two can't drift.
-    static let version = "1.0.1"
+    static let version = "1.0.2"
 
     /// Copyright line. `make-app.sh` extracts this into the bundle's
     /// `NSHumanReadableCopyright`, which the About panel displays.
