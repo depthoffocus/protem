@@ -12,7 +12,7 @@ You can:
   
 - “tail” the log in the **Log Monitor** with simplified highlighting and filtering (show only matching rows, exclude matching rows), which also has a button to reveal the log folder in Finder
 - choose to reset or rotate a few copies of the log on task startup,  
-- configure environment variables (and use them in your script, `$FOO`, `$BAR` etc.),
+- configure environment variables in the task's environment (and also use them in your script, `$FOO`, `$BAR` etc.),
 - set Protem to open at login *(though at the moment its task does not start until you start it)*,
 - and assign convenient icons to the profiles so you know which is currently enabled (to edit, click the profile’s icon in the **Task Profiles** list).
   

@@ -85,7 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if task.isRunning, let startedAt = task.startedAt {
             return "\(Self.elapsedTimeString(since: startedAt)) - \(runningProfileDisplayName)"
         }
-        return "No profile running"
+        return "No task running"
     }
 
     /// The time elapsed since the current run started, as `hh:mm:ss`. The
