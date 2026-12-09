@@ -72,4 +72,4 @@ I may make improvements or add things as I need them. But you should feel free t
 
 ## Building
 
-Build with: `swift build`; run with `swift run`. You can build the `.app` bundle with `make-app.sh`; check out the comments at the top of that script for command line arguments. Building may require the macOS 27.2 developer tools.
+Build with: `make build`; run with `make run`. You can build the `.app` bundle with `make app` (release version, universal) or `make app-dev` (dev version, Apple Silicon); check out the comments in the `Makefile` and `scripts/make-app.sh` for details. Building may require the macOS 27.2 version of the developer tools.
