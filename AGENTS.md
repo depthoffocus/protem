@@ -49,7 +49,6 @@ both the incremental and full-render paths.
 | `make format`       | Auto-format sources (`swift format --in-place`)        |
 | `make lint`         | Check formatting without changes; non-zero exit on violations |
 | `make clean`        | Remove `.build`                                        |
-| `make help`         | List all targets (default goal)                        |
 
 `make build` and `make run` have an `-unfiltered` variant (e.g. `make build-unfiltered`)
 that shows raw tool output. Use the unfiltered versions only if you need full diagnostics.
