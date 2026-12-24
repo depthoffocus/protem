@@ -24,7 +24,7 @@ build-unfiltered:   ## Debug build with raw, unfiltered output
 	swift build
 
 app:     ## Same, with raw unfiltered output
-	./scripts/make-app.sh --universal 2>&1 | scripts/condense-build-noise.sh; exit $${PIPESTATUS[0]}
+	./scripts/make-app.sh 2>&1 | scripts/condense-build-noise.sh; exit $${PIPESTATUS[0]}
 
 app-dev:     ## Same, with raw unfiltered output
 	./scripts/make-app.sh dev 2>&1 | scripts/condense-build-noise.sh; exit $${PIPESTATUS[0]}

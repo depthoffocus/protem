@@ -347,14 +347,9 @@ private final class KeepLogsView: NSView {
     view.wantsLayer = true
     // The native menu's selection pill: probed on macOS 27 it is an
     // NSVisualEffectView masked by a CALayer with a continuous-curve
-    // radius of 7, spanning the full row height. Earlier releases use a
-    // tighter circular radius of 4. Match whichever is active.
-    if #available(macOS 26.0, *) {
-      view.layer?.cornerRadius = 7
-      view.layer?.cornerCurve = .continuous
-    } else {
-      view.layer?.cornerRadius = 4
-    }
+    // radius of 7, spanning the full row height.
+    view.layer?.cornerRadius = 7
+    view.layer?.cornerCurve = .continuous
     view.isHidden = true
     return view
   }()
@@ -417,9 +412,8 @@ private final class KeepLogsView: NSView {
     stepper.translatesAutoresizingMaskIntoConstraints = false
     addSubview(stepper)
 
-    // The native pill spans the full row height on macOS 26+; earlier
-    // releases inset it by a point.
-    let vInset: CGFloat = { if #available(macOS 26.0, *) { 0 } else { 1 } }()
+    // The native pill spans the full row height.
+    let vInset: CGFloat = 0
 
     // The content chain is pinned from the left; any extra row width
     // lands to the right of the stepper.

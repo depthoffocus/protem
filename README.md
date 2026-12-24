@@ -41,7 +41,7 @@ Environment variables are set before the shell runs, but your own `.zshrc` etc. 
 source ~/.local/bin/env
 ```
 
-The app should run on macOS 14 (Sonoma) and later, though has only really been tested on macOS 27.
+The app should run on macOS 26 (Tahoe) and later, though has only really been tested on macOS 27.
   
 ## Important: Protem is an unsigned (unnotarized) app  
   

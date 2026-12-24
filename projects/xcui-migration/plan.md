@@ -14,8 +14,9 @@ in phases.
   definition; `Protem.xcodeproj` is generated, not hand-edited.
 - **No CI.** Tests run locally on a Mac host via `make test` / `make test-ui`.
   macOS UI tests have no simulator, so they run against a real host app.
-- **Deployment target stays macOS 14**; verify availability before using any
-  newer AppKit APIs (per `AGENTS.md`).
+- **Deployment target is macOS 26** (raised from 14, and Intel/`x86_64`
+  dropped, as a separate pre-migration change — see Phase −1). Verify
+  availability before using any newer AppKit APIs (per `AGENTS.md`).
 - **Dev/prod isolation is load-bearing** and must survive: `AppInfo.isDev`
   distinguishes flavours, keeping `UserDefaults` (bundle ID) and log
   directories (`Protem` vs `Protem-dev`) separate so dev and prod run side by
@@ -64,6 +65,21 @@ App entry point becomes a thin `@main` in the app target so the app target
 stays importable without launching.
 
 ## Phases
+
+### Phase −1 — Raise deployment target to macOS 26, drop Intel (done)
+
+- `Package.swift`: `.macOS(.v14)` → `.macOS(.v26)` (requires
+  `swift-tools-version: 6.2` — `.v26` is unavailable under 5.9). Tools 6.2
+  defaults to Swift 6 language mode, so `swiftLanguageModes: [.v5]` was
+  pinned to keep this change scoped to the deployment floor.
+- `scripts/make-app.sh`: `LSMinimumSystemVersion` `14.0` → `26.0`; removed
+  the `--universal`/`lipo`/`x86_64` branch and the `-universal` zip suffix.
+  `Makefile` `app` no longer passes `--universal`.
+- `AppDelegate.swift`: the two `#available(macOS 26.0, *)` branches in
+  `KeepLogsView` simplified to the macOS 26 behaviour unconditionally.
+- Verified with `make build` and `make lint`. `make app-dev` not yet run
+  (rebuilding bundles needs explicit approval first, per `AGENTS.md`).
+  `AGENTS.md` / `README.md` not edited here — suggest amendments instead.
 
 ### Phase 0 — Prerequisite check
 
@@ -133,7 +149,7 @@ Introduce injectable dependencies, production defaults unchanged:
   (`MARKETING_VERSION`, `INFOPLIST_KEY_NSHUMREADABLECOPYRIGHT`) with
   `AppInfo` reading `Bundle.main.infoDictionary`. If `AppInfo` stays the
   source, generate the plist in a build phase. Either way, preserve
-  `LSUIElement`, `LSMinimumSystemVersion=14`, `NSHighResolutionCapable`.
+  `LSUIElement`, `LSMinimumSystemVersion=26.0`, `NSHighResolutionCapable`.
   **Do not leave both sources live.**
 - Icon: generate an `Assets.xcassets` app-icon set from
   `Resources/AppIcon.png` (keep the PNG as the only hand-maintained source,
@@ -166,9 +182,9 @@ Introduce injectable dependencies, production defaults unchanged:
 
 - `make build` / `make run` become `xcodebuild` (Debug) + `open` of the
   built `.app`; `make clean` removes derived data.
-- `make app` / `make app-dev` build via `xcodebuild` (Release universal
-  for prod; Debug arm64 for dev) and keep a thin packaging script only for
-  zipping with the existing `protem[-dev]-<version>[-universal].zip` naming.
+- `make app` / `make app-dev` build via `xcodebuild` (Release arm64 for
+  prod; Debug arm64 for dev) and keep a thin packaging script only for
+  zipping with the existing `protem[-dev]-<version>.zip` naming.
 - Delete `Package.swift`; shrink or remove `scripts/make-app.sh` (ask
   before rebuilding app bundles).
 - `make format` / `make lint` unchanged (`swift format` recurses over the
@@ -177,7 +193,7 @@ Introduce injectable dependencies, production defaults unchanged:
   **Ask first** before editing `AGENTS.md` (see personal instructions).
 - **Checkpoint / acceptance:** `make lint`, `make test`, `make test-ui`,
   `make app-dev`, `make app` all pass; diff generated `Info.plist` against
-  the Phase 0 baseline; `lipo -info` shows both architectures on prod;
+  the Phase 0 baseline (`LSMinimumSystemVersion` `26.0`);
   `codesign -dv` confirms prod is unsigned; dev and prod run side by side
   with separate state.
 

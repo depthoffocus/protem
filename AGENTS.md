@@ -66,7 +66,7 @@ a production build (`io.github.depthoffocus.protem`). Production builds are univ
 
 ## Deployment target
 
-- The package targets **macOS 14**. Check availability before using newer AppKit APIs.
+- The package targets **macOS 26**. Check availability before using newer AppKit APIs.
 
 ## Checking unfamiliar AppKit APIs and syscalls
 
@@ -74,7 +74,7 @@ a production build (`io.github.depthoffocus.protem`). Production builds are univ
 
   `grep -rn <name> "$(xcrun --show-sdk-path)/System/Library/Frameworks/AppKit.framework/Headers/"`
 
-Example: `NSMenuItem.sectionHeader(title:)` is a macOS 14+ class factory for non-interactive section header items (ObjC: `sectionHeaderWithTitle:`,`NS_REFINED_FOR_SWIFT`; read-only `isSectionHeader` is set by the factory).
+Example: `NSMenuItem.sectionHeader(title:)` is a macOS class factory for non-interactive section header items (ObjC: `sectionHeaderWithTitle:`,`NS_REFINED_FOR_SWIFT`; read-only `isSectionHeader` is set by the factory).
 
 ## Documentation
 

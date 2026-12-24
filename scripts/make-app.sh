@@ -1,26 +1,23 @@
 #!/bin/sh
 # Builds a binary (debug for dev, release for prod) and wraps it in a
 # minimal .app bundle, then zips the bundle for distribution.
-# Usage: ./make-app.sh [dev|prod] [--universal]
+# Usage: ./make-app.sh [dev|prod]
 #
 #   dev         -> release/Protem-dev.app (io.github.depthoffocus.protem.dev)
 #   prod        -> release/Protem.app     (io.github.depthoffocus.protem) [default]
-#   --universal Build a universal (arm64 + x86_64) binary
 #
 # The bundle is also archived as:
-#   release/protem[-dev]-<version>[-universal].zip
+#   release/protem[-dev]-<version>.zip
 set -eu
 # we are in a scripts/ subdirectory
 cd "$(dirname "$0")/../"
 
 MODE=""
-UNIVERSAL=0
 for arg in "$@"; do
     case "$arg" in
         dev|prod) MODE="$arg" ;;
-        --universal) UNIVERSAL=1 ;;
         *)
-            echo "Unknown argument: $arg (usage: ./make-app.sh [dev|prod] [--universal])" >&2
+            echo "Unknown argument: $arg (usage: ./make-app.sh [dev|prod])" >&2
             exit 1
             ;;
     esac
@@ -59,18 +56,8 @@ fi
 rm -rf "$RELEASE_DIR/$APP"
 mkdir -p "$RELEASE_DIR/$APP/Contents/MacOS"
 
-if [ "$UNIVERSAL" -eq 1 ]; then
-    # Build each slice into its own scratch directory, then combine with lipo.
-    swift build -c "$CONFIG" --triple arm64-apple-macosx --scratch-path .build/universal-arm64
-    swift build -c "$CONFIG" --triple x86_64-apple-macosx --scratch-path .build/universal-x86_64
-    lipo -create \
-        -output "$RELEASE_DIR/$APP/Contents/MacOS/Protem" \
-        ".build/universal-arm64/$CONFIG/Protem" \
-        ".build/universal-x86_64/$CONFIG/Protem"
-else
-    swift build -c "$CONFIG"
-    cp .build/$CONFIG/Protem "$RELEASE_DIR/$APP/Contents/MacOS/Protem"
-fi
+swift build -c "$CONFIG"
+cp .build/$CONFIG/Protem "$RELEASE_DIR/$APP/Contents/MacOS/Protem"
 
 # --- App icon -----------------------------------------------------------
 # The icon is generated from Resources/AppIcon.png (a 1024x1024 PNG) at
@@ -116,7 +103,7 @@ $ICON_PLIST
     <key>NSHumanReadableCopyright</key>
     <string>$COPYRIGHT</string>
     <key>LSMinimumSystemVersion</key>
-    <string>14.0</string>
+    <string>26.0</string>
     <key>LSUIElement</key>
     <true/>
     <key>NSHighResolutionCapable</key>
@@ -126,16 +113,13 @@ $ICON_PLIST
 EOF
 # --- Zip archive --------------------------------------------------------
 # Name the archive after the build parameters: protem (or protem-dev) for the
-# mode, the version from AppInfo, and a -universal suffix when applicable.
+# mode, and the version from AppInfo.
 if [ "$MODE" = "dev" ]; then
     ZIP_BASE="protem-dev"
 else
     ZIP_BASE="protem"
 fi
 ZIP_NAME="$ZIP_BASE-$VERSION"
-if [ "$UNIVERSAL" -eq 1 ]; then
-    ZIP_NAME="$ZIP_NAME-universal"
-fi
 ZIP_FILE="$RELEASE_DIR/$ZIP_NAME.zip"
 rm -f "$ZIP_FILE"
 # Zip from inside release/ so the archive's top level is the .app bundle.
