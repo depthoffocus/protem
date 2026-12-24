@@ -22,8 +22,6 @@ in phases.
 - **Distribution stays unsigned** (no Apple Developer Program). Dev/test
   builds may be ad-hoc signed (`CODE_SIGN_IDENTITY=-`); prod must not gain
   signing behaviour by accident.
-- Do **not** edit `README.md` (user-maintained). Suggest amendments in the
-  final message instead.
 
 ## Current state (baseline)
 
