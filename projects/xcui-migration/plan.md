@@ -1,12 +1,11 @@
 # XCUI migration plan — Route A (XcodeGen)
 
-Status: **plan only — no implementation yet.** For review by the user, then
-execution by an agent in phases. Do not commit the Xcode project until the
-phases below are agreed; this file itself may be committed when reviewed.
+Status: **plan only — no implementation yet.** For execution by an agent 
+in phases.
 
 ## Decisions (agreed)
 
-- **Route A**: the Xcode project becomes the source of truth. `Package.swift`
+- **The Xcode project becomes the source of truth**. `Package.swift`
   and the `swift build` / `swift run` paths are retired at the end, not kept
   as a parallel build.
 - **Project generation**: XcodeGen. A committed `project.yml` is the
@@ -68,9 +67,7 @@ stays importable without launching.
 
 ### Phase 0 — Prerequisite check
 
-- Confirm `xcodegen --version`. If missing, install with Homebrew
-  (`brew install xcodegen`) — this needs network access and user approval;
-  stop and ask rather than assuming. Do not hand-edit a `.xcodeproj` as a
+- Confirm `xcodegen --version`. Do not hand-edit a `.xcodeproj` as a
   fallback without asking.
 - Confirm `xcodebuild` works against a trivial generated project before
   touching Protem.
