@@ -189,10 +189,3 @@ Introduce injectable dependencies, production defaults unchanged:
 | Version/copyright drift between `AppInfo` and plist | Single source of truth decided in Phase 4; grep for stragglers |
 | XcodeGen unavailable / unapproved install | Phase 0 stop-and-ask; no hand-written `.xcodeproj` fallback without approval |
 | Tests leak into real user state | Test flavour bundle ID + temp directory + seeded defaults only; assert isolation in Phase 5 |
-
-## Out of scope
-
-- CI (explicitly not wanted).
-- Notarisation / Developer ID signing (no Developer Program subscription).
-- Any behaviour change to the app itself — this is a build/testability
-  migration only.
