@@ -14,8 +14,7 @@ in phases.
   definition; `Protem.xcodeproj` is generated, not hand-edited.
 - **No CI.** Tests run locally on a Mac host via `make test` / `make test-ui`.
   macOS UI tests have no simulator, so they run against a real host app.
-- **Deployment target is macOS 26** (raised from 14, and Intel/`x86_64`
-  dropped, as a separate pre-migration change — see Phase −1). Verify
+- **Deployment target is macOS 26**. Verify
   availability before using any newer AppKit APIs (per `AGENTS.md`).
 - **Dev/prod isolation is load-bearing** and must survive: `AppInfo.isDev`
   distinguishes flavours, keeping `UserDefaults` (bundle ID) and log
@@ -65,21 +64,6 @@ App entry point becomes a thin `@main` in the app target so the app target
 stays importable without launching.
 
 ## Phases
-
-### Phase −1 — Raise deployment target to macOS 26, drop Intel (done)
-
-- `Package.swift`: `.macOS(.v14)` → `.macOS(.v26)` (requires
-  `swift-tools-version: 6.2` — `.v26` is unavailable under 5.9). Tools 6.2
-  defaults to Swift 6 language mode, so `swiftLanguageModes: [.v5]` was
-  pinned to keep this change scoped to the deployment floor.
-- `scripts/make-app.sh`: `LSMinimumSystemVersion` `14.0` → `26.0`; removed
-  the `--universal`/`lipo`/`x86_64` branch and the `-universal` zip suffix.
-  `Makefile` `app` no longer passes `--universal`.
-- `AppDelegate.swift`: the two `#available(macOS 26.0, *)` branches in
-  `KeepLogsView` simplified to the macOS 26 behaviour unconditionally.
-- Verified with `make build` and `make lint`. `make app-dev` not yet run
-  (rebuilding bundles needs explicit approval first, per `AGENTS.md`).
-  `AGENTS.md` / `README.md` not edited here — suggest amendments instead.
 
 ### Phase 0 — Prerequisite check
 
