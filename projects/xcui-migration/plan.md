@@ -1,5 +1,7 @@
 # XCUI migration plan — Route A (XcodeGen)
 
+A plan for migrating code to a more testable form. No other functionality changes.
+
 Status: **plan only — no implementation yet.** For execution by an agent 
 in phases.
 
