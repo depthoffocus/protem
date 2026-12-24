@@ -1,0 +1,203 @@
+# XCUI migration plan — Route A (XcodeGen)
+
+Status: **plan only — no implementation yet.** For review by the user, then
+execution by an agent in phases. Do not commit the Xcode project until the
+phases below are agreed; this file itself may be committed when reviewed.
+
+## Decisions (agreed)
+
+- **Route A**: the Xcode project becomes the source of truth. `Package.swift`
+  and the `swift build` / `swift run` paths are retired at the end, not kept
+  as a parallel build.
+- **Project generation**: XcodeGen. A committed `project.yml` is the
+  definition; `Protem.xcodeproj` is generated, not hand-edited.
+- **No CI.** Tests run locally on a Mac host via `make test` / `make test-ui`.
+  macOS UI tests have no simulator, so they run against a real host app.
+- **Deployment target stays macOS 14**; verify availability before using any
+  newer AppKit APIs (per `AGENTS.md`).
+- **Dev/prod isolation is load-bearing** and must survive: `AppInfo.isDev`
+  distinguishes flavours, keeping `UserDefaults` (bundle ID) and log
+  directories (`Protem` vs `Protem-dev`) separate so dev and prod run side by
+  side. Add a third, distinct test flavour (e.g. `…protem.uitest`) so UI
+  tests never touch real state.
+- **Distribution stays unsigned** (no Apple Developer Program). Dev/test
+  builds may be ad-hoc signed (`CODE_SIGN_IDENTITY=-`); prod must not gain
+  signing behaviour by accident.
+- Do **not** edit `README.md` (user-maintained). Suggest amendments in the
+  final message instead.
+
+## Current state (baseline)
+
+- One SwiftPM `executableTarget` in `Package.swift`, 12 files, ~3,300 lines
+  in `Sources/Protem`. No test target, no `.xcodeproj`, no in-repo
+  `Info.plist`.
+- `@main AppDelegate.main()` hand-builds `NSApplication` with `.accessory`
+  activation policy; `scripts/make-app.sh` wraps the bare binary into a
+  `.app`, generating `Info.plist` (including `LSUIElement=true`) via a
+  heredoc and extracting `version`/`copyright` from `AppInfo.swift` with
+  `sed`.
+- No `accessibilityIdentifier`s anywhere; `UserDefaults.standard`,
+  `FileManager.default`, `Bundle.main`, global `environ`, `SMAppService`,
+  `Date()`, and main-queue timers are used directly inside logic classes.
+- `make-app.sh` behaviours that must be reproduced or consciously dropped:
+  dev = debug, non-universal, bundle ID `io.github.depthoffocus.protem.dev`;
+  prod = release, universal (`arm64` + `x86_64` via `lipo`), bundle ID
+  `io.github.depthoffocus.protem`; icon generated from
+  `Resources/AppIcon.png` via `sips` + `iconutil`; zip named
+  `protem[-dev]-<version>[-universal].zip` with the `.app` at top level.
+- Toolchain: Full Xcode selected (`xcode-select -s`); Swift 6.4.4.
+  XcodeGen presence is **not yet verified** — check first (Phase 0).
+
+## Target architecture
+
+```
+ProtemCore (library, Foundation/Darwin only)   — unit-testable headlessly
+  LogBuffer, LogManager, TaskController
+  TaskProfile / EnvVar models (extracted from ProfilesWindow.swift)
+  AppInfo (version/copyright source-of-truth decision, see Phase 3)
+Protem (app, AppKit)                            — depends on ProtemCore
+  AppDelegate, LogViewer, ProfilesWindow + subviews, ProfileIcons
+ProtemTests (unit, XCTest)                      — links ProtemCore only
+ProtemUITests (XCUITest)                        — hosts the Protem app
+```
+
+App entry point becomes a thin `@main` in the app target so the app target
+stays importable without launching.
+
+## Phases
+
+### Phase 0 — Prerequisite check
+
+- Confirm `xcodegen --version`. If missing, install with Homebrew
+  (`brew install xcodegen`) — this needs network access and user approval;
+  stop and ask rather than assuming. Do not hand-edit a `.xcodeproj` as a
+  fallback without asking.
+- Confirm `xcodebuild` works against a trivial generated project before
+  touching Protem.
+- Record current behaviour: `make build`, `make app-dev` (ask before
+  rebuilding app bundles — see `AGENTS.md`); note the generated
+  `Info.plist` and `lipo -info` output as the equivalence baseline.
+
+### Phase 1 — Extract ProtemCore (SwiftPM still builds)
+
+- Create `Sources/ProtemCore/` and `Sources/Protem/`; move `LogBuffer.swift`,
+  `LogManager.swift`, `TaskController.swift`, `AppInfo.swift` into Core.
+  Extract `EnvVar` / `TaskProfile` out of `ProfilesWindow.swift` into Core
+  (they are `Codable` models, not UI).
+- Add a `ProtemCore` library target to `Package.swift` (temporary — deleted
+  in Phase 5) so `make build` stays green throughout.
+- Add `Tests/ProtemCoreTests` with unit tests: `LogBuffer` chunking,
+  partial UTF-8, `trim`/`reset`/ID monotonicity; `LogManager` rotation
+  modes and pruning; `TaskProfile` Codable round-trip (including the custom
+  decoder); `TaskController.spawnEnvironment` overlay behaviour.
+- **Checkpoint:** `swift test` and `make build` pass; no behaviour change.
+
+### Phase 2 — Dependency seams (no Xcode yet)
+
+Introduce injectable dependencies, production defaults unchanged:
+
+- **Persistence/directory**: a defaults-store abstraction plus an explicit
+  log-directory provider, replacing `UserDefaults.standard` and the
+  `FileManager.default.urls(for: .libraryDirectory…)` lookup in `LogManager`
+  and `ProfilesWindow`. Production: standard defaults + `~/Library/…/Protem{,-dev}`.
+  Tests: suite-scoped defaults + temp directory.
+- **Environment**: `TaskController` takes a base-environment provider
+  instead of reading the global `environ` array.
+- **Login item**: protocol wrapping `SMAppService.mainApp`; the UI-test
+  flavour no-ops it.
+- **Time/timers**: inject a clock; make `TaskController` poll interval /
+  kill grace and `AppDelegate`'s 1 s tick configurable so tests don't wait
+  on wall-clock 300 ms / 3 s defaults.
+- **Checkpoint:** unit tests cover the seams; `make build` green.
+
+### Phase 3 — Findability and test launch hooks
+
+- Add `accessibilityIdentifier`s to every actionable control, not just
+  labels: status-bar item; all menu items (Start/Stop, View Logs, Profiles,
+  rotation submenu, Quit); LogViewer window, text view, search field,
+  filter popups, toolbar items; ProfilesWindow, sidebar table, add/remove/
+  activate buttons, command text view, env-var table + add button, icon
+  picker.
+- Add launch-argument/environment hooks (e.g. `-uiTesting`, seed a profile,
+  override log directory) guarded to the test flavour / `DEBUG` only, so
+  they cannot leak into prod.
+- **Checkpoint:** manual smoke test that identifiers appear in Accessibility
+  Inspector; `make build` green.
+
+### Phase 4 — XcodeGen project
+
+- Write `project.yml` with the four targets, Debug/Release configurations,
+  and a `uitest` flavour (distinct bundle ID, e.g.
+  `io.github.depthoffocus.protem.uitest`; ad-hoc signing).
+- Map flavours to configurations so `AppInfo.isDev` stays correct:
+  Debug → dev, Release → prod (`.dev` suffix check preserved).
+- `Info.plist`: decide the version/copyright single source of truth before
+  writing it — recommended: Xcode build settings
+  (`MARKETING_VERSION`, `INFOPLIST_KEY_NSHUMREADABLECOPYRIGHT`) with
+  `AppInfo` reading `Bundle.main.infoDictionary`. If `AppInfo` stays the
+  source, generate the plist in a build phase. Either way, preserve
+  `LSUIElement`, `LSMinimumSystemVersion=14`, `NSHighResolutionCapable`.
+  **Do not leave both sources live.**
+- Icon: generate an `Assets.xcassets` app-icon set from
+  `Resources/AppIcon.png` (keep the PNG as the only hand-maintained source,
+  via a generation script or a committed generated iconset — pick one and
+  document it).
+- Signing: `CODE_SIGNING_ALLOWED=NO` / ad-hoc identity for dev/test; prod
+  Release must remain unsigned unless the user explicitly changes that.
+- `make generate` runs `xcodegen generate`; decide and document whether
+  `Protem.xcodeproj` is committed or gitignored (generated). Recommended:
+  gitignore it, commit only `project.yml`.
+- Add `make test` (`xcodebuild test` for unit tests) and `make test-ui`
+  (UI tests only) using a fixed `-derivedDataPath`.
+- **Checkpoint:** `make generate && make test` passes; `xcodebuild` Debug
+  build launches and behaves identically to the SwiftPM build.
+
+### Phase 5 — UI tests (smoke first, then breadth)
+
+- Smoke test before breadth: launch → open status-item menu → open
+  Profiles → add profile → set command to a deterministic shell line
+  (`echo` + short `sleep`) → Start → log window shows expected output →
+  Stop. Wait on accessibility-tree state only, never fixed sleeps.
+- Then cover: env vars, log rotation modes, task stop/kill escalation,
+  icon picking, log search/highlight/filter, profile add/remove/activate
+  persistence across relaunch (in the seeded test flavour only).
+- Each test tears down: stop the task, reset seeded defaults/temp dirs.
+- **Checkpoint:** `make test-ui` green on a clean launch; verify no real
+  `UserDefaults` or `~/Library/Protem*` state was touched.
+
+### Phase 6 — Retire SwiftPM, finish distribution
+
+- `make build` / `make run` become `xcodebuild` (Debug) + `open` of the
+  built `.app`; `make clean` removes derived data.
+- `make app` / `make app-dev` build via `xcodebuild` (Release universal
+  for prod; Debug arm64 for dev) and keep a thin packaging script only for
+  zipping with the existing `protem[-dev]-<version>[-universal].zip` naming.
+- Delete `Package.swift`; shrink or remove `scripts/make-app.sh` (ask
+  before rebuilding app bundles).
+- `make format` / `make lint` unchanged (`swift format` recurses over the
+  tree, including new test dirs).
+- Update `AGENTS.md` targets table to reflect `xcodebuild` / XcodeGen.
+  **Ask first** before editing `AGENTS.md` (see personal instructions).
+- **Checkpoint / acceptance:** `make lint`, `make test`, `make test-ui`,
+  `make app-dev`, `make app` all pass; diff generated `Info.plist` against
+  the Phase 0 baseline; `lipo -info` shows both architectures on prod;
+  `codesign -dv` confirms prod is unsigned; dev and prod run side by side
+  with separate state.
+
+## Risks and mitigations
+
+| Risk | Mitigation |
+|---|---|
+| Signing defaults break the unsigned distribution story | Explicit ad-hoc/unsigned settings in `project.yml`; verify with `codesign -dv` |
+| Flavour confusion merges dev/prod state | Distinct bundle IDs per configuration; side-by-side launch test in Phase 6 |
+| `LSUIElement` + `.accessory` makes status-item menu flaky in XCUI | Smoke test first (Phase 5); ensure windows are key/focusable, use `waitForExistence` |
+| Version/copyright drift between `AppInfo` and plist | Single source of truth decided in Phase 4; grep for stragglers |
+| XcodeGen unavailable / unapproved install | Phase 0 stop-and-ask; no hand-written `.xcodeproj` fallback without approval |
+| Tests leak into real user state | Test flavour bundle ID + temp directory + seeded defaults only; assert isolation in Phase 5 |
+
+## Out of scope
+
+- CI (explicitly not wanted).
+- Notarisation / Developer ID signing (no Developer Program subscription).
+- Any behaviour change to the app itself — this is a build/testability
+  migration only.
