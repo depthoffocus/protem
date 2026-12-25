@@ -150,7 +150,7 @@ Introduce injectable dependencies, production defaults unchanged:
   (never `.standard`) and the log-directory override, and `AppInfo`
   distinguishes the `.uitest` flavour (`Protem-uitest` base name).
   `make build`, `make test`, and `make lint` pass. The manual Accessibility
-  Inspector smoke test is still outstanding.
+  Inspector smoke test passed: identifiers appear as expected.
 
 ### Phase 4 — XcodeGen project
 
