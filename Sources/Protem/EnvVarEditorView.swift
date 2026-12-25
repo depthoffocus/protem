@@ -1,4 +1,5 @@
 import AppKit
+import ProtemCore
 
 /// A component for editing one profile's environment variables: a table
 /// of name/value pairs with a trash button per row, and an "add new

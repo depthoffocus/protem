@@ -1,47 +1,5 @@
 import AppKit
-
-/// An environment-variable name/value pair set before the task command runs.
-struct EnvVar: Codable, Equatable {
-  var name: String
-  var value: String
-}
-
-/// A task-command profile: a named, multi-line shell command that runs via
-/// `/bin/sh`. The active profile's command is what the app runs when the
-/// task starts.
-struct TaskProfile: Codable, Equatable {
-  var id: UUID
-  var name: String
-  var command: String
-  /// Environment variables set before the command runs, in order; a later
-  /// entry with the same name overrides earlier ones.
-  var environment: [EnvVar]
-  /// The base SF Symbol shown for this profile in the profile list and,
-  /// while its task runs, in the menu bar (see `ProfileIcons`).
-  var iconSymbol: String
-
-  init(name: String, command: String) {
-    self.id = UUID()
-    self.name = name
-    self.command = command
-    self.environment = []
-    self.iconSymbol = ProfileIcons.defaultSymbol
-  }
-
-  /// Profiles saved before `environment` and `iconSymbol` existed lack
-  /// the keys, so decode them as optional rather than failing to load
-  /// them.
-  init(from decoder: Decoder) throws {
-    let container = try decoder.container(keyedBy: CodingKeys.self)
-    id = try container.decode(UUID.self, forKey: .id)
-    name = try container.decode(String.self, forKey: .name)
-    command = try container.decode(String.self, forKey: .command)
-    environment = try container.decodeIfPresent([EnvVar].self, forKey: .environment) ?? []
-    iconSymbol =
-      try container.decodeIfPresent(String.self, forKey: .iconSymbol)
-      ?? ProfileIcons.defaultSymbol
-  }
-}
+import ProtemCore
 
 /// A window for editing multiple task-command profiles, modeled on the
 /// Profiles panel of Terminal.app. The left sidebar lists the

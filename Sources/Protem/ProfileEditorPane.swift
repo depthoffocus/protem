@@ -1,4 +1,5 @@
 import AppKit
+import ProtemCore
 
 /// The right-hand side of the profiles window: a monospaced editor for the
 /// selected profile's task command, with an `EnvVarEditorView` for its

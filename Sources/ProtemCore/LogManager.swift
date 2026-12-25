@@ -1,10 +1,10 @@
 import Foundation
 
-final class LogManager {
+public final class LogManager {
   /// How the previous run's log is handled when the task starts:
   /// leave it in place, discard it, or archive it (keeping up to N old
   /// logs).
-  enum RotationMode: Equatable {
+  public enum RotationMode: Equatable {
     /// Leave the existing log in place; the new run overwrites it,
     /// so shorter tasks can share one log across runs.
     case none
@@ -14,16 +14,16 @@ final class LogManager {
     case keep(Int)
 
     /// The highest keep count offered in the menu.
-    static let maxKeep = 10
+    public static let maxKeep = 10
 
     /// The number of old logs this mode keeps, or nil for the
     /// non-archiving modes.
-    var keepCount: Int? {
+    public var keepCount: Int? {
       if case .keep(let n) = self { return n }
       return nil
     }
 
-    var rawValue: Int {
+    public var rawValue: Int {
       switch self {
       case .none: return 0
       case .reset: return -1
@@ -34,7 +34,7 @@ final class LogManager {
     /// Raw value -1 (not 4) for reset: earlier versions stored 4 for
     /// reset, and the getter remaps it, which frees 4 to mean
     /// "keep 4".
-    init?(rawValue: Int) {
+    public init?(rawValue: Int) {
       switch rawValue {
       case 0: self = .none
       case -1: self = .reset
@@ -48,13 +48,13 @@ final class LogManager {
   private static let defaultMode: RotationMode = .keep(3)
 
   private let directory: URL
-  var currentLogURL: URL { directory.appendingPathComponent("task.log") }
+  private let defaults: UserDefaults
+  public var currentLogURL: URL { directory.appendingPathComponent("task.log") }
 
   /// The rotation preference. Defaults to `.keep(3)` until the user picks
   /// a different option in the menu.
-  var rotationMode: RotationMode {
+  public var rotationMode: RotationMode {
     get {
-      let defaults = UserDefaults.standard
       guard defaults.object(forKey: Self.defaultsKey) != nil else {
         return Self.defaultMode
       }
@@ -67,15 +67,25 @@ final class LogManager {
       }
       return RotationMode(rawValue: stored) ?? Self.defaultMode
     }
-    set { UserDefaults.standard.set(newValue.rawValue, forKey: Self.defaultsKey) }
+    set { defaults.set(newValue.rawValue, forKey: Self.defaultsKey) }
   }
 
-  init() {
+  public convenience init() {
     // The dev build writes to `~/Library/Logs/Protem-dev` so its log
     // output doesn't clash with the production app's
     // `~/Library/Logs/Protem` (see AppInfo).
     let base = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
-    directory = base.appendingPathComponent("Logs/\(AppInfo.baseName)", isDirectory: true)
+    self.init(
+      directory: base.appendingPathComponent("Logs/\(AppInfo.baseName)", isDirectory: true),
+      defaults: .standard)
+  }
+
+  /// Designated init for tests: an explicit log directory and defaults
+  /// store instead of the production `~/Library/Logs/...` / `.standard`
+  /// lookup. Production behaviour is unchanged via `init()`.
+  init(directory: URL, defaults: UserDefaults) {
+    self.directory = directory
+    self.defaults = defaults
     try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
   }
 
@@ -85,7 +95,7 @@ final class LogManager {
   /// rotate it into a `task-<timestamp>.log` archive and then prune
   /// archives so at most N old logs remain. In every mode except `.none`
   /// the returned log is fresh and empty.
-  func rotateForStart() throws -> URL {
+  public func rotateForStart() throws -> URL {
     let fm = FileManager.default
 
     switch rotationMode {

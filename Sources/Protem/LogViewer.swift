@@ -1,5 +1,6 @@
 import AppKit
 import Darwin
+import ProtemCore
 
 /// A built-in window that live-follows the log file, similar to `tail -F`.
 ///
@@ -542,9 +543,13 @@ final class LogViewer: NSObject, NSWindowDelegate, NSToolbarDelegate, NSSearchFi
   }
 
   func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+    // `.space` between every item: on macOS 26, contiguous toolbar
+    // items are grouped into a single pill background, which stretches
+    // the custom-view items (search field, popups) to fill the group.
+    // Separators break the grouping and keep each control at its own size.
     [
-      Self.filterLabelItem, Self.filterModeItem, Self.matchTypeItem, Self.searchItem,
-      Self.copyMatchedItem, .flexibleSpace, Self.revealInFinderItem,
+      Self.filterLabelItem, .space, Self.filterModeItem, .space, Self.matchTypeItem, .space,
+      Self.searchItem, .space, Self.copyMatchedItem, .flexibleSpace, Self.revealInFinderItem,
     ]
   }
 

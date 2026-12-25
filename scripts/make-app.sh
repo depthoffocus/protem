@@ -46,10 +46,10 @@ esac
 
 # The app's version and copyright live in AppInfo; extract them so the
 # bundle's Info.plist matches what the app displays.
-VERSION="$(sed -n 's/.*static let version = "\([^"]*\)".*/\1/p' Sources/Protem/AppInfo.swift)"
-COPYRIGHT="$(sed -n 's/.*static let copyright = "\([^"]*\)".*/\1/p' Sources/Protem/AppInfo.swift)"
+VERSION="$(sed -n 's/.*static let version = "\([^"]*\)".*/\1/p' Sources/ProtemCore/AppInfo.swift)"
+COPYRIGHT="$(sed -n 's/.*static let copyright = "\([^"]*\)".*/\1/p' Sources/ProtemCore/AppInfo.swift)"
 if [ -z "$VERSION" ] || [ -z "$COPYRIGHT" ]; then
-    echo "Could not extract version/copyright from Sources/Protem/AppInfo.swift" >&2
+    echo "Could not extract version/copyright from Sources/ProtemCore/AppInfo.swift" >&2
     exit 1
 fi
 

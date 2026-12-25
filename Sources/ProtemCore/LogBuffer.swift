@@ -5,10 +5,10 @@ import Foundation
 /// `id` is a sequence number assigned when the line is committed. It is
 /// unique for the buffer's lifetime and survives `reset()`, so a
 /// consumer can diff appends by id.
-struct LogLine: Identifiable, Equatable {
-  let id: Int
+public struct LogLine: Identifiable, Equatable {
+  public let id: Int
   /// The line's text, without its trailing newline.
-  let text: String
+  public let text: String
 }
 
 /// Line-oriented storage for log content: the source of truth that the
@@ -18,26 +18,28 @@ struct LogLine: Identifiable, Equatable {
 /// by `flushPartial()`.
 ///
 /// Not thread-safe; use from a single thread (the main thread).
-final class LogBuffer {
-  private(set) var lines: [LogLine] = []
+public final class LogBuffer {
+  public init() {}
+
+  public private(set) var lines: [LogLine] = []
   /// Bytes of the in-progress trailing line.
   private var pending = Data()
   /// Sequence number for the next line. Deliberately not reset by
   /// `reset()`, so ids remain unique across resets.
   private var nextID = 0
 
-  var isEmpty: Bool { lines.isEmpty && pending.isEmpty }
-  var firstID: Int? { lines.first?.id }
-  var lastID: Int? { lines.last?.id }
+  public var isEmpty: Bool { lines.isEmpty && pending.isEmpty }
+  public var firstID: Int? { lines.first?.id }
+  public var lastID: Int? { lines.last?.id }
 
   /// The text of the in-progress trailing line (decoded lossily), or
   /// empty when there is none.
-  var pendingPartial: String {
+  public var pendingPartial: String {
     String(decoding: pending, as: UTF8.self)
   }
 
   /// All committed lines, each terminated by a newline.
-  var committedText: String {
+  public var committedText: String {
     var text = ""
     for line in lines {
       text += line.text
@@ -51,7 +53,7 @@ final class LogBuffer {
   /// incomplete UTF-8 character at the very end — is held back until
   /// the next append, so a character split across reads is not
   /// decoded as two replacement characters.
-  func append(_ data: Data) {
+  public func append(_ data: Data) {
     pending.append(data)
     let buffer = pending
     pending = Data()
@@ -91,7 +93,7 @@ final class LogBuffer {
   /// a run ends and no final newline arrived. Returns whether a line
   /// was committed.
   @discardableResult
-  func flushPartial() -> Bool {
+  public func flushPartial() -> Bool {
     guard !pending.isEmpty else { return false }
     let bytes = pending
     pending = Data()
@@ -102,7 +104,7 @@ final class LogBuffer {
 
   /// Commits a line directly (e.g. a UI marker such as the rotation
   /// separator), bypassing the byte-splitting path.
-  func appendLine(_ text: String) {
+  public func appendLine(_ text: String) {
     lines.append(LogLine(id: nextID, text: text))
     nextID += 1
   }
@@ -110,7 +112,7 @@ final class LogBuffer {
   /// Replaces all content with `data` as a fresh log tail: everything
   /// before the first newline is dropped, since the tail may begin
   /// mid-line.
-  func loadInitial(_ data: Data) {
+  public func loadInitial(_ data: Data) {
     reset()
     guard let firstNewline = data.firstIndex(of: 0x0A) else {
       pending = data
@@ -124,13 +126,13 @@ final class LogBuffer {
 
   /// Clears all content. Sequence numbers keep counting, so line ids
   /// remain unique across resets.
-  func reset() {
+  public func reset() {
     lines.removeAll(keepingCapacity: true)
     pending = Data()
   }
 
   /// Drops the oldest lines beyond `keepLast`.
-  func trim(keepLast: Int) {
+  public func trim(keepLast: Int) {
     guard lines.count > keepLast else { return }
     lines.removeFirst(lines.count - keepLast)
   }

@@ -1,4 +1,5 @@
 import AppKit
+import ProtemCore
 import ServiceManagement
 
 @main

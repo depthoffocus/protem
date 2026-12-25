@@ -1,15 +1,17 @@
 import Darwin
 import Foundation
 
-final class TaskController {
-  private(set) var isRunning = false
+public final class TaskController {
+  public init() {}
+
+  public private(set) var isRunning = false
 
   /// When the current run started, for the elapsed-time display.
   /// `nil` while no task is running.
-  private(set) var startedAt: Date?
+  public private(set) var startedAt: Date?
 
   /// Called on the main queue whenever the running state changes.
-  var onStateChange: ((Bool) -> Void)?
+  public var onStateChange: ((Bool) -> Void)?
 
   /// The shell's PID. The shell is spawned as a session leader, so its
   /// PID is also the process group ID of the *entire* task tree: every
@@ -36,7 +38,7 @@ final class TaskController {
   /// process group leader: PGID == PID. That single PID is the handle on
   /// the whole task tree, which is what makes stopping the group — rather
   /// than just the shell — both possible and safe.
-  func start(logFile: URL, command: String, environment: [EnvVar] = []) throws {
+  public func start(logFile: URL, command: String, environment: [EnvVar] = []) throws {
     guard !isRunning else {
       throw TaskError.alreadyRunning
     }
@@ -102,8 +104,7 @@ final class TaskController {
   /// the profile's variables applied in order, so a later entry — including
   /// a profile entry — overrides an earlier one. Entries whose name is
   /// empty or contains `=` are skipped.
-  private static func spawnEnvironment(overriding vars: [EnvVar]) -> [UnsafeMutablePointer<CChar>?]
-  {
+  static func spawnEnvironment(overriding vars: [EnvVar]) -> [UnsafeMutablePointer<CChar>?] {
     // `environ` is a null-terminated pointer, not an array.
     var entries: [String] = []
     var i = 0
@@ -120,7 +121,7 @@ final class TaskController {
 
   /// Sends SIGTERM to the whole task group. If the group is still alive
   /// after the grace period, the poll timer escalates to SIGKILL.
-  func stop() {
+  public func stop() {
     guard isRunning, let pid = shellPid else { return }
     kill(-pid, SIGTERM)
     killGraceDeadline = Date().addingTimeInterval(killGrace)
@@ -129,7 +130,7 @@ final class TaskController {
   /// SIGKILLs the whole task group without a grace period. Called when the
   /// app is quitting, where `stop()`'s TERM → KILL escalation can no
   /// longer run.
-  func killGroup() {
+  public func killGroup() {
     guard isRunning, let pid = shellPid else { return }
     kill(-pid, SIGKILL)
     finishRun()
@@ -189,11 +190,11 @@ final class TaskController {
 }
 
 /// Errors from starting a task.
-enum TaskError: LocalizedError {
+public enum TaskError: LocalizedError {
   case alreadyRunning
   case spawnFailed(Int32)
 
-  var errorDescription: String? {
+  public var errorDescription: String? {
     switch self {
     case .alreadyRunning:
       return "The task is already running."

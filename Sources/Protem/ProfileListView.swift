@@ -1,4 +1,5 @@
 import AppKit
+import ProtemCore
 
 /// The left sidebar of the profiles window: a source list of profiles, each
 /// row showing the profile's icon, its name, and a checkmark on the right

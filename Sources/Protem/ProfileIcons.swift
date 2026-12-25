@@ -1,4 +1,5 @@
 import AppKit
+import ProtemCore
 
 /// The SF Symbols a task profile can use as its icon.
 ///
@@ -8,7 +9,7 @@ import AppKit
 enum ProfileIcons {
   /// The symbol used when a profile has no icon of its own; also the
   /// default for newly created profiles.
-  static let defaultSymbol = "terminal"
+  static let defaultSymbol = TaskProfile.defaultIconSymbol
 
   /// Every symbol a profile can be given, in picker order.
   static let all: [String] = {
