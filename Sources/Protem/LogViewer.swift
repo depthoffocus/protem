@@ -15,9 +15,7 @@ import ProtemCore
 /// view renders: read bytes are split into lines, and the in-progress
 /// trailing line is shown live but committed only once its newline
 /// arrives.
-final class LogViewer: NSObject, NSWindowDelegate, NSToolbarDelegate, NSSearchFieldDelegate,
-  NSToolbarItemValidation
-{
+final class LogViewer: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
   private let logURL: URL
   private let window: NSWindow
   private let textView: NSTextView
@@ -73,9 +71,9 @@ final class LogViewer: NSObject, NSWindowDelegate, NSToolbarDelegate, NSSearchFi
   /// nil if it can't be created. Cached — building one is expensive.
   private static let linkDetector: NSDataDetector? = try? NSDataDetector(
     types: NSTextCheckingResult.CheckingType.link.rawValue)
-  /// Slightly reduced font for the toolbar filter pop-ups, keeping them
+  /// Slightly reduced font for the filter pop-ups, keeping them
   /// compact against the 11pt log text (the search field uses the log
-  /// font itself, see `makeSearchItem`).
+  /// font itself, see `makeSearchField`).
   private static let controlFont = NSFont.systemFont(ofSize: 12)
   /// Bright green background used to highlight matching lines. Dynamic so
   /// it stays readable with the default (label) text colour in both light
@@ -109,13 +107,13 @@ final class LogViewer: NSObject, NSWindowDelegate, NSToolbarDelegate, NSSearchFi
   private var matchType: MatchType = .contains
   private var filterMode: FilterMode = .highlight
 
-  /// The toolbar controls.
+  /// The filter-bar controls.
   private var searchField: NSSearchField?
   private var matchTypePopup: NSPopUpButton?
   private var modePopup: NSPopUpButton?
-  /// The copy button's toolbar item, kept so its enabled state can be
-  /// updated as the filter is typed or cleared.
-  private var copyMatchedToolbarItem: NSToolbarItem?
+  /// The copy button, kept so its enabled state can be updated as the
+  /// filter is typed or cleared.
+  private var copyButton: NSButton?
 
   init(logURL: URL) {
     let style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable]
@@ -123,19 +121,11 @@ final class LogViewer: NSObject, NSWindowDelegate, NSToolbarDelegate, NSSearchFi
       contentRect: NSRect(x: 0, y: 0, width: 760, height: 480),
       styleMask: style, backing: .buffered, defer: false)
     win.title = "Task Log"
-    // Hidden so the toolbar's leading "Filter Logs:" label and the
-    // flexible space (which pushes the folder button to the right edge)
-    // have room; a visible title occupies layout space and collapses
-    // the flexible space.
-    win.titleVisibility = .hidden
     win.isReleasedWhenClosed = false
     // Wide enough to show the filter controls (match type, search field,
     // mode popup, copy button) plus the folder button without
-    // overflowing the toolbar.
+    // overflowing the filter bar.
     win.minSize = NSSize(width: 720, height: 240)
-
-    let toolbar = NSToolbar(identifier: "LogViewerToolbar")
-    toolbar.displayMode = .iconOnly
 
     let scroll = NSScrollView()
     scroll.hasVerticalScroller = true
@@ -160,13 +150,37 @@ final class LogViewer: NSObject, NSWindowDelegate, NSToolbarDelegate, NSSearchFi
 
     super.init()
 
+    // A plain stack view, not an NSToolbar: on macOS 26 NSToolbar draws
+    // a Liquid Glass pill behind every contiguous run of items (and
+    // hover highlighting), with no opt-out in the SDK. The stack keeps
+    // each control's own classic appearance.
+    let filterBar = makeFilterBar()
+    let hairline = NSView()
+    hairline.translatesAutoresizingMaskIntoConstraints = false
+    hairline.heightAnchor.constraint(equalToConstant: 1).isActive = true
+    hairline.wantsLayer = true
+    hairline.layer?.backgroundColor = NSColor.separatorColor.cgColor
+    let root = NSView()
+    root.translatesAutoresizingMaskIntoConstraints = false
+    root.addSubview(filterBar)
+    root.addSubview(hairline)
+    root.addSubview(scroll)
+    scroll.translatesAutoresizingMaskIntoConstraints = false
+    NSLayoutConstraint.activate([
+      filterBar.topAnchor.constraint(equalTo: root.topAnchor, constant: 10),
+      filterBar.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 12),
+      filterBar.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -12),
+      hairline.topAnchor.constraint(equalTo: filterBar.bottomAnchor, constant: 8),
+      hairline.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+      hairline.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+      scroll.topAnchor.constraint(equalTo: hairline.bottomAnchor),
+      scroll.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+      scroll.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+      scroll.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+    ])
     scroll.documentView = tv
-    win.contentView = scroll
+    win.contentView = root
     win.delegate = self
-    // The delegate must be set before the toolbar is attached: the
-    // toolbar resolves its items at attachment time and won't retry.
-    toolbar.delegate = self
-    win.toolbar = toolbar
     win.center()
   }
 
@@ -510,68 +524,62 @@ final class LogViewer: NSObject, NSWindowDelegate, NSToolbarDelegate, NSSearchFi
     textView.scrollRangeToVisible(NSRange(location: length, length: 0))
   }
 
-  // MARK: - Toolbar
+  // MARK: - Filter bar
 
-  private static let revealInFinderItem = NSToolbarItem.Identifier("revealInFinder")
-  private static let matchTypeItem = NSToolbarItem.Identifier("filterMatchType")
-  private static let searchItem = NSToolbarItem.Identifier("filterSearch")
-  private static let filterModeItem = NSToolbarItem.Identifier("filterMode")
-  private static let copyMatchedItem = NSToolbarItem.Identifier("copyMatched")
-  private static let filterLabelItem = NSToolbarItem.Identifier("filterLabel")
-
-  func toolbar(
-    _ toolbar: NSToolbar,
-    itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
-    willBeInsertedIntoToolbar flag: Bool
-  ) -> NSToolbarItem? {
-    switch itemIdentifier {
-    case Self.revealInFinderItem:
-      return makeRevealInFinderItem()
-    case Self.matchTypeItem:
-      return makeMatchTypeItem()
-    case Self.searchItem:
-      return makeSearchItem()
-    case Self.copyMatchedItem:
-      return makeCopyMatchedItem()
-    case Self.filterModeItem:
-      return makeFilterModeItem()
-    case Self.filterLabelItem:
-      return makeFilterLabelItem()
-    default:
-      return nil
+  private func makeFilterBar() -> NSStackView {
+    let stack = NSStackView()
+    stack.translatesAutoresizingMaskIntoConstraints = false
+    stack.orientation = .horizontal
+    stack.alignment = .centerY
+    stack.distribution = .fill
+    stack.spacing = 12
+    let label = NSTextField(labelWithString: "Filter Logs:")
+    label.font = Self.controlFont
+    let spacer = NSView()
+    spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+    spacer.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    for view in [
+      label, makeFilterModePopup(), makeMatchTypePopup(), makeSearchField(),
+      makeCopyButton(), spacer,
+      makeRevealInFinderButton(),
+    ] {
+      stack.addArrangedSubview(view)
     }
+    return stack
   }
 
-  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    // `.space` between every item: on macOS 26, contiguous toolbar
-    // items are grouped into a single pill background, which stretches
-    // the custom-view items (search field, popups) to fill the group.
-    // Separators break the grouping and keep each control at its own size.
-    [
-      Self.filterLabelItem, .space, Self.filterModeItem, .space, Self.matchTypeItem, .space,
-      Self.searchItem, .space, Self.copyMatchedItem, .flexibleSpace, Self.revealInFinderItem,
-    ]
+  private func makeRevealInFinderButton() -> NSButton {
+    makeIconButton(
+      symbol: "folder", description: "Open the log file's folder in Finder",
+      toolTip: "Open the log file's folder in Finder", action: #selector(revealLogFolder))
   }
 
-  func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    [
-      Self.filterLabelItem, Self.filterModeItem, Self.matchTypeItem, Self.searchItem,
-      Self.copyMatchedItem, Self.revealInFinderItem, .flexibleSpace, .space,
-    ]
+  private func makeCopyButton() -> NSButton {
+    let button = makeIconButton(
+      symbol: "doc.on.doc", description: "Copy the lines matching the current filter",
+      toolTip: "Copy the lines matching the current filter", action: #selector(copyMatchedLines))
+    // Starts disabled; the search field is empty on creation.
+    button.isEnabled = filterActive
+    copyButton = button
+    return button
   }
 
-  private func makeRevealInFinderItem() -> NSToolbarItem {
-    let item = NSToolbarItem(itemIdentifier: Self.revealInFinderItem)
-    item.label = "Open Log Folder"
-    item.paletteLabel = "Open the log file's folder in Finder"
-    item.image = scaledSymbol("folder", description: item.paletteLabel)
-    item.target = self
-    item.action = #selector(revealLogFolder)
-    return item
+  private func makeIconButton(
+    symbol: String, description: String, toolTip: String, action: Selector
+  ) -> NSButton {
+    let button = NSButton()
+    button.isBordered = false
+    button.image = scaledSymbol(symbol, description: description)
+    button.imagePosition = .imageOnly
+    button.toolTip = toolTip
+    button.target = self
+    button.action = action
+    return button
   }
 
-  private func makeMatchTypeItem() -> NSToolbarItem {
+  private func makeMatchTypePopup() -> NSPopUpButton {
     let popup = NSPopUpButton(frame: .zero, pullsDown: false)
+    popup.isBordered = false
     popup.font = Self.controlFont
     popup.addItem(withTitle: "Containing")
     popup.addItem(withTitle: "Starting With")
@@ -579,45 +587,26 @@ final class LogViewer: NSObject, NSWindowDelegate, NSToolbarDelegate, NSSearchFi
     popup.target = self
     popup.action = #selector(matchTypeChanged(_:))
     popup.toolTip = "How the search text matches lines"
-    let item = NSToolbarItem(itemIdentifier: Self.matchTypeItem)
-    item.label = "Match"
-    item.paletteLabel = "How the search text matches lines"
-    item.view = paddedContainer(for: popup)
     matchTypePopup = popup
-    return item
+    return popup
   }
 
-  private func makeSearchItem() -> NSToolbarItem {
+  private func makeSearchField() -> NSSearchField {
     let field = NSSearchField()
     field.placeholderString = "Filter log"
     // Same face as the log text itself, so the search text and the
     // lines it filters read in the same font.
     field.font = font
     field.delegate = self
-    let item = NSToolbarItem(itemIdentifier: Self.searchItem)
-    item.label = "Filter"
-    item.paletteLabel = "Filter the log lines"
-    item.view = sizedContainer(for: field, size: NSSize(width: 233, height: 22), trailingPad: 8)
+    field.widthAnchor.constraint(equalToConstant: 233).isActive = true
+    field.heightAnchor.constraint(equalToConstant: 22).isActive = true
     searchField = field
-    return item
+    return field
   }
 
-  private func makeCopyMatchedItem() -> NSToolbarItem {
-    let item = NSToolbarItem(itemIdentifier: Self.copyMatchedItem)
-    item.label = "Copy Matched Lines"
-    item.paletteLabel = "Copy the lines matching the current filter"
-    item.image = scaledSymbol("doc.on.doc", description: item.paletteLabel)
-    item.toolTip = "Copy the lines matching the current filter"
-    item.target = self
-    item.action = #selector(copyMatchedLines)
-    // Starts disabled; the search field is empty on creation.
-    item.isEnabled = filterActive
-    copyMatchedToolbarItem = item
-    return item
-  }
-
-  private func makeFilterModeItem() -> NSToolbarItem {
+  private func makeFilterModePopup() -> NSPopUpButton {
     let popup = NSPopUpButton(frame: .zero, pullsDown: false)
+    popup.isBordered = false
     popup.font = Self.controlFont
     popup.addItem(withTitle: "Highlight Lines")
     popup.addItem(withTitle: "Show Only Lines")
@@ -626,72 +615,11 @@ final class LogViewer: NSObject, NSWindowDelegate, NSToolbarDelegate, NSSearchFi
     popup.target = self
     popup.action = #selector(modeChanged(_:))
     popup.toolTip = "What to do with matching lines"
-    let item = NSToolbarItem(itemIdentifier: Self.filterModeItem)
-    item.label = "Filter Mode"
-    item.paletteLabel = "What to do with matching lines"
-    item.view = paddedContainer(for: popup)
     modePopup = popup
-    return item
+    return popup
   }
 
-  private func makeFilterLabelItem() -> NSToolbarItem {
-    let label = NSTextField(labelWithString: "Filter Logs:")
-    label.font = Self.controlFont
-    let item = NSToolbarItem(itemIdentifier: Self.filterLabelItem)
-    item.label = "Filter Logs:"
-    item.paletteLabel = "Filter Logs"
-    item.view = paddedContainer(for: label)
-    return item
-  }
-
-  /// each filter control is wrapped in a plain container 8pt wider than the
-  /// control. The container has no intrinsic size of its own, so the
-  /// toolbar sizes the item from its constraints (a bare control's
-  /// intrinsic size wins over extra width constraints on the control).
-  private func paddedContainer(for control: NSView, trailingPad: CGFloat = 8) -> NSView {
-    let container = NSView()
-    container.translatesAutoresizingMaskIntoConstraints = false
-    control.translatesAutoresizingMaskIntoConstraints = false
-    container.addSubview(control)
-    NSLayoutConstraint.activate([
-      control.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-      control.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -trailingPad),
-      control.topAnchor.constraint(equalTo: container.topAnchor),
-      control.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-    ])
-    return container
-  }
-
-  /// The toolbar re-validates action items whenever it sees fit (for
-  /// instance when the window becomes key), and without this the copy
-  /// button would be re-enabled based solely on the fact that its target
-  /// responds to the action — so keep it bound to `filterActive`.
-  func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
-    guard item.itemIdentifier == Self.copyMatchedItem else { return true }
-    return filterActive
-  }
-
-  /// Fixed-size variant of `paddedContainer(for:)` for the search field:
-  /// the container is `size`, and the control fills it minus an optional
-  /// trailing pad (used to space the search field from the copy button).
-  private func sizedContainer(for control: NSView, size: NSSize, trailingPad: CGFloat = 0) -> NSView
-  {
-    let container = NSView()
-    container.translatesAutoresizingMaskIntoConstraints = false
-    control.translatesAutoresizingMaskIntoConstraints = false
-    container.addSubview(control)
-    NSLayoutConstraint.activate([
-      container.widthAnchor.constraint(equalToConstant: size.width),
-      container.heightAnchor.constraint(equalToConstant: size.height),
-      control.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-      control.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -trailingPad),
-      control.topAnchor.constraint(equalTo: container.topAnchor),
-      control.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-    ])
-    return container
-  }
-
-  /// An SF Symbol for the icon-only toolbar buttons, drawn at 80% of its
+  /// An SF Symbol for the icon-only filter-bar buttons, drawn at 80% of its
   /// default size so the buttons read as secondary to the text controls.
   private func scaledSymbol(_ name: String, description: String) -> NSImage? {
     guard let image = NSImage(systemSymbolName: name, accessibilityDescription: description) else {
@@ -725,9 +653,9 @@ final class LogViewer: NSObject, NSWindowDelegate, NSToolbarDelegate, NSSearchFi
   }
 
   /// The copy button only has something to copy while a filter is
-  /// active, so mirror that on the toolbar item.
+  /// active, so mirror that on the button.
   private func updateCopyMatchedEnabled() {
-    copyMatchedToolbarItem?.isEnabled = filterActive
+    copyButton?.isEnabled = filterActive
   }
 
   @objc private func matchTypeChanged(_ sender: NSPopUpButton) {
