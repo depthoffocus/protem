@@ -48,7 +48,9 @@ public final class LogManager {
   private static let defaultMode: RotationMode = .keep(3)
 
   private let directory: URL
-  private let defaults: UserDefaults
+  private let defaults: DefaultsStoring
+  private let fileManager: FileManager
+  private let clock: Clock
   public var currentLogURL: URL { directory.appendingPathComponent("task.log") }
 
   /// The rotation preference. Defaults to `.keep(3)` until the user picks
@@ -70,23 +72,36 @@ public final class LogManager {
     set { defaults.set(newValue.rawValue, forKey: Self.defaultsKey) }
   }
 
+  /// Production init: flavour-specific log directory under
+  /// `~/Library/Logs`, standard defaults, system clock. The dev build
+  /// writes to `~/Library/Logs/Protem-dev` so its log output doesn't
+  /// clash with the production app's `~/Library/Logs/Protem`
+  /// (see `AppInfo` / `ProductionDependencies`).
   public convenience init() {
-    // The dev build writes to `~/Library/Logs/Protem-dev` so its log
-    // output doesn't clash with the production app's
-    // `~/Library/Logs/Protem` (see AppInfo).
-    let base = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
     self.init(
-      directory: base.appendingPathComponent("Logs/\(AppInfo.baseName)", isDirectory: true),
-      defaults: .standard)
+      directory: ProductionDependencies.logDirectory(),
+      defaults: ProductionDependencies.defaults)
   }
 
-  /// Designated init for tests: an explicit log directory and defaults
-  /// store instead of the production `~/Library/Logs/...` / `.standard`
-  /// lookup. Production behaviour is unchanged via `init()`.
-  init(directory: URL, defaults: UserDefaults) {
+  /// Explicit-dependency init for tests: an injected log directory,
+  /// defaults store, file manager, and clock instead of the production
+  /// lookups. Production behaviour is unchanged via `init()`.
+  public init(
+    directory: URL,
+    defaults: DefaultsStoring,
+    fileManager: FileManager = .default,
+    clock: Clock = SystemClock()
+  ) {
     self.directory = directory
     self.defaults = defaults
-    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    self.fileManager = fileManager
+    self.clock = clock
+    try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+  }
+
+  /// Convenience for callers holding a concrete `UserDefaults`.
+  public convenience init(directory: URL, defaults: UserDefaults) {
+    self.init(directory: directory, defaults: UserDefaultsStore(defaults))
   }
 
   /// Prepares the log for a new run and returns it, honoring
@@ -96,7 +111,7 @@ public final class LogManager {
   /// archives so at most N old logs remain. In every mode except `.none`
   /// the returned log is fresh and empty.
   public func rotateForStart() throws -> URL {
-    let fm = FileManager.default
+    let fm = fileManager
 
     switch rotationMode {
     case .none:
@@ -116,7 +131,7 @@ public final class LogManager {
       if fm.fileExists(atPath: currentLogURL.path) {
         let fmt = DateFormatter()
         fmt.dateFormat = "yyyy-MM-dd_HH-mm-ss"
-        let archive = directory.appendingPathComponent("task-\(fmt.string(from: Date())).log")
+        let archive = directory.appendingPathComponent("task-\(fmt.string(from: clock.now)).log")
         try fm.moveItem(at: currentLogURL, to: archive)
       }
       fm.createFile(atPath: currentLogURL.path, contents: nil)
@@ -129,7 +144,7 @@ public final class LogManager {
   /// old logs remain. Archive names encode a timestamp, so lexicographic
   /// order equals chronological order.
   private func pruneOldLogs(keeping: Int) {
-    let fm = FileManager.default
+    let fm = fileManager
     guard keeping > 0 else { return }
     let archives: [URL]
     do {

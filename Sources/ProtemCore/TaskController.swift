@@ -2,7 +2,29 @@ import Darwin
 import Foundation
 
 public final class TaskController {
-  public init() {}
+  private let environmentProvider: BaseEnvironmentProviding
+  private let clock: Clock
+  private let pollInterval: DispatchTimeInterval
+  private let killGrace: TimeInterval
+  private let pollQueue: DispatchQueue
+
+  /// Production defaults: the process `environ`, wall clock, 300 ms poll
+  /// interval, 3 s kill grace, polling on the main queue. Tests inject
+  /// a fake environment/clock and shorter intervals so they don't wait
+  /// on wall-clock defaults.
+  public init(
+    environmentProvider: BaseEnvironmentProviding = ProcessEnvironmentProvider(),
+    clock: Clock = SystemClock(),
+    pollInterval: DispatchTimeInterval = .milliseconds(300),
+    killGrace: TimeInterval = 3,
+    pollQueue: DispatchQueue = .main
+  ) {
+    self.environmentProvider = environmentProvider
+    self.clock = clock
+    self.pollInterval = pollInterval
+    self.killGrace = killGrace
+    self.pollQueue = pollQueue
+  }
 
   public private(set) var isRunning = false
 
@@ -22,12 +44,10 @@ public final class TaskController {
   /// Once `stop()` sends SIGTERM, the group is escalated to SIGKILL
   /// after this deadline (task members may ignore TERM).
   private var killGraceDeadline: Date?
-  private let killGrace: TimeInterval = 3
 
   /// Polls the task group: reaps the shell, detects group completion,
   /// and performs the TERM → KILL escalation.
   private var pollTimer: DispatchSourceTimer?
-  private let pollInterval: DispatchTimeInterval = .milliseconds(300)
 
   /// Runs the (multi-line) shell command via `/bin/sh`, capturing its
   /// output to `logFile`. The given environment variables are set in the
@@ -77,7 +97,7 @@ public final class TaskController {
       ["/bin/sh", "-c", wrapped].map { $0.withCString { strdup($0) } } + [nil]
 
     // The app's environment with the profile's variables applied on top.
-    let envp = Self.spawnEnvironment(overriding: environment)
+    let envp = Self.spawnEnvironment(overriding: environment, base: environmentProvider.entries)
 
     var pid: pid_t = 0
     let status = posix_spawn(&pid, "/bin/sh", &acts, &attr, &cargv, envp)
@@ -95,7 +115,7 @@ public final class TaskController {
     shellPid = pid
     killGraceDeadline = nil
     isRunning = true
-    startedAt = Date()
+    startedAt = clock.now
     startPollTimer()
     onStateChange?(true)
   }
@@ -104,14 +124,13 @@ public final class TaskController {
   /// the profile's variables applied in order, so a later entry — including
   /// a profile entry — overrides an earlier one. Entries whose name is
   /// empty or contains `=` are skipped.
-  static func spawnEnvironment(overriding vars: [EnvVar]) -> [UnsafeMutablePointer<CChar>?] {
-    // `environ` is a null-terminated pointer, not an array.
-    var entries: [String] = []
-    var i = 0
-    while let entry = environ[i] {
-      entries.append(String(cString: entry))
-      i += 1
-    }
+  /// `base` defaults to the process's current `environ` (read at call
+  /// time), so the historical single-argument call keeps its meaning;
+  /// `start()` passes the injected provider's entries instead.
+  static func spawnEnvironment(
+    overriding vars: [EnvVar], base: [String] = ProcessEnvironmentProvider().entries
+  ) -> [UnsafeMutablePointer<CChar>?] {
+    var entries = base
     for entry in vars where !entry.name.isEmpty && !entry.name.contains("=") {
       entries.removeAll { $0 == entry.name || $0.hasPrefix(entry.name + "=") }
       entries.append("\(entry.name)=\(entry.value)")
@@ -124,7 +143,7 @@ public final class TaskController {
   public func stop() {
     guard isRunning, let pid = shellPid else { return }
     kill(-pid, SIGTERM)
-    killGraceDeadline = Date().addingTimeInterval(killGrace)
+    killGraceDeadline = clock.now.addingTimeInterval(killGrace)
   }
 
   /// SIGKILLs the whole task group without a grace period. Called when the
@@ -139,7 +158,7 @@ public final class TaskController {
   // MARK: - Group polling
 
   private func startPollTimer() {
-    let timer = DispatchSource.makeTimerSource(queue: .main)
+    let timer = DispatchSource.makeTimerSource(queue: pollQueue)
     timer.schedule(deadline: .now() + pollInterval, repeating: pollInterval)
     timer.setEventHandler { [weak self] in
       self?.tick()
@@ -168,7 +187,7 @@ public final class TaskController {
       return
     }
 
-    if let deadline = killGraceDeadline, Date() >= deadline {
+    if let deadline = killGraceDeadline, clock.now >= deadline {
       kill(-pid, SIGKILL)
       killGraceDeadline = nil
     }

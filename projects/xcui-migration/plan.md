@@ -2,8 +2,9 @@
 
 A plan for migrating code to a more testable form. No other functionality changes.
 
-Status: **Phase 1 complete** (ProtemCore extracted; `make test` and
-`make build` pass). Phase 2 is next.
+Status: **Phase 2 complete** (dependency seams introduced in
+`Sources/ProtemCore/Dependencies.swift`; `make test` — 29 tests — and
+`make build` pass). Phase 3 is next.
 
 ## Decisions (agreed)
 
@@ -110,6 +111,16 @@ Introduce injectable dependencies, production defaults unchanged:
   kill grace and `AppDelegate`'s 1 s tick configurable so tests don't wait
   on wall-clock 300 ms / 3 s defaults.
 - **Checkpoint:** unit tests cover the seams; `make build` green.
+
+  Done: `Clock` / `DefaultsStoring` (with `UserDefaultsStore` and
+  `InMemoryDefaultsStore`) / `BaseEnvironmentProviding` / `LoginItemService`
+  protocols plus a `ProductionDependencies` factory; `LogManager` and
+  `ProfilesWindow` take an injected store/directory, `TaskController`
+  takes an injected environment provider, clock, poll interval, kill
+  grace and poll queue, and `AppDelegate` takes an injected login-item
+  service, clock and tick interval. The `.uitest` flavour no-ops the
+  login item via `makeProductionLoginItemService()`. Seam coverage is
+  in `Tests/ProtemCoreTests/DependenciesTests.swift`.
 
 ### Phase 3 — Findability and test launch hooks
 

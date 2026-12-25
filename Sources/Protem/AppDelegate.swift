@@ -5,10 +5,34 @@ import ServiceManagement
 @main
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var statusItem: NSStatusItem!
-  private let task = TaskController()
-  private let logs = LogManager()
+  private let task: TaskController
+  private let logs: LogManager
+  private let loginItem: LoginItemService
+  private let clock: Clock
+  private let tickInterval: TimeInterval
   private lazy var viewer = LogViewer(logURL: logs.currentLogURL)
-  private lazy var profiles = ProfilesWindow()
+  private let defaults: DefaultsStoring
+  private lazy var profiles = ProfilesWindow(defaults: defaults)
+
+  /// Production defaults throughout; tests / future flavours can inject
+  /// a fake login-item service, clock, and tick interval instead of
+  /// touching `SMAppService` or waiting on the 1 s wall-clock tick.
+  init(
+    task: TaskController = TaskController(),
+    logs: LogManager = LogManager(),
+    loginItem: LoginItemService = makeProductionLoginItemService(),
+    clock: Clock = SystemClock(),
+    tickInterval: TimeInterval = 1,
+    defaults: DefaultsStoring = ProductionDependencies.defaults
+  ) {
+    self.defaults = defaults
+    self.task = task
+    self.logs = logs
+    self.loginItem = loginItem
+    self.clock = clock
+    self.tickInterval = tickInterval
+    super.init()
+  }
 
   /// The profile used to start the current run. Tracked separately from the
   /// active profile so the menu shows what is actually running even after a
@@ -84,15 +108,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   /// The greyed-out status line under the menu header.
   private func statusTitle() -> String {
     if task.isRunning, let startedAt = task.startedAt {
-      return "\(Self.elapsedTimeString(since: startedAt)) - \(runningProfileDisplayName)"
+      return "\(elapsedTimeString(since: startedAt)) - \(runningProfileDisplayName)"
     }
     return "No task running"
   }
 
   /// The time elapsed since the current run started, as `hh:mm:ss`. The
   /// hours field counts total hours and is not capped at 23.
-  private static func elapsedTimeString(since start: Date) -> String {
-    let total = max(0, Int(Date().timeIntervalSince(start)))
+  private func elapsedTimeString(since start: Date) -> String {
+    let total = max(0, Int(clock.now.timeIntervalSince(start)))
     return String(format: "%02d:%02d:%02d", total / 3600, (total % 3600) / 60, total % 60)
   }
 
@@ -175,7 +199,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       title: "Open at Login",
       action: #selector(toggleLoginItem), keyEquivalent: "")
     loginItem.target = self
-    loginItem.state = (SMAppService.mainApp.status == .enabled) ? .on : .off
+    loginItem.state = loginItem.isEnabled ? .on : .off
     menu.addItem(loginItem)
 
     menu.addItem(
@@ -190,7 +214,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   /// the task stops while the menu is open the line flips to
   /// "No profile running" on the next tick.
   func menuWillOpen(_ menu: NSMenu) {
-    let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+    let timer = Timer(timeInterval: tickInterval, repeats: true) { [weak self] _ in
       self?.statusMenuItem?.title = self?.statusTitle() ?? ""
     }
     // `.common` covers the event-tracking mode the run loop switches to
@@ -278,11 +302,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   @objc private func toggleLoginItem() {
     do {
-      if SMAppService.mainApp.status == .enabled {
-        try SMAppService.mainApp.unregister()
-      } else {
-        try SMAppService.mainApp.register()
-      }
+      try loginItem.setEnabled(!loginItem.isEnabled)
     } catch {
       let alert = NSAlert(error: error)
       alert.messageText = "Could not update login item"

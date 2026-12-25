@@ -21,6 +21,7 @@ final class ProfilesWindow: NSObject, NSWindowDelegate {
   private let window: NSWindow
   private let listView: ProfileListView
   private let editorPane: ProfileEditorPane
+  private let defaults: DefaultsStoring
 
   /// All profiles, in display order.
   private var profiles: [TaskProfile]
@@ -82,9 +83,9 @@ final class ProfilesWindow: NSObject, NSWindowDelegate {
     profiles.first(where: { $0.id == id })?.iconSymbol
   }
 
-  override init() {
+  init(defaults: DefaultsStoring = ProductionDependencies.defaults) {
+    self.defaults = defaults
     // Load stored state first so the UI can be seeded with it.
-    let defaults = UserDefaults.standard
     var loadedProfiles: [TaskProfile] = []
     if let data = defaults.data(forKey: Self.profilesKey),
       let decoded = try? JSONDecoder().decode([TaskProfile].self, from: data)
@@ -304,9 +305,9 @@ final class ProfilesWindow: NSObject, NSWindowDelegate {
     return "Profile \(n)"
   }
 
-  /// Writes the profiles and the active id to `UserDefaults`.
+  /// Writes the profiles and the active id to the injected defaults
+  /// store (standard defaults in production).
   private func persist() {
-    let defaults = UserDefaults.standard
     if let data = try? JSONEncoder().encode(profiles) {
       defaults.set(data, forKey: Self.profilesKey)
     }
