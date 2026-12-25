@@ -2,8 +2,8 @@
 
 A plan for migrating code to a more testable form. No other functionality changes.
 
-Status: **plan only — no implementation yet.** For execution by an agent 
-in phases.
+Status: **Phase 1 complete** (ProtemCore extracted; `make test` and
+`make build` pass). Phase 2 is next.
 
 ## Decisions (agreed)
 
@@ -87,7 +87,11 @@ stays importable without launching.
   partial UTF-8, `trim`/`reset`/ID monotonicity; `LogManager` rotation
   modes and pruning; `TaskProfile` Codable round-trip (including the custom
   decoder); `TaskController.spawnEnvironment` overlay behaviour.
-- **Checkpoint:** `swift test` and `make build` pass; no behaviour change.
+- `make test` runs `swift test` (with a `test-unfiltered` variant for raw
+  output), mirroring `make build` / `build-unfiltered`. This is the unit-
+  test entry point for Phases 1–3; Phase 4 replaces its implementation
+  with `xcodebuild test` while keeping the target name.
+- **Checkpoint:** `make test` and `make build` pass; no behaviour change.
 
 ### Phase 2 — Dependency seams (no Xcode yet)
 
@@ -144,8 +148,9 @@ Introduce injectable dependencies, production defaults unchanged:
 - `make generate` runs `xcodegen generate`; decide and document whether
   `Protem.xcodeproj` is committed or gitignored (generated). Recommended:
   gitignore it, commit only `project.yml`.
-- Add `make test` (`xcodebuild test` for unit tests) and `make test-ui`
-  (UI tests only) using a fixed `-derivedDataPath`.
+- Repoint the existing `make test` (currently `swift test`) at
+  `xcodebuild test` for unit tests, and add `make test-ui` (UI tests
+  only), both using a fixed `-derivedDataPath`.
 - **Checkpoint:** `make generate && make test` passes; `xcodebuild` Debug
   build launches and behaves identically to the SwiftPM build.
 
