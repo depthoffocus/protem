@@ -2,17 +2,24 @@ import Foundation
 
 /// Central build-flavor info: whether this is a dev build and the app's
 /// display names. A debug build (`swift run`) counts as dev; a release
-/// build is dev when its bundle ID ends in `.dev` (as set by
-/// `make-app.sh dev`).
+/// build is dev when its bundle ID ends in `.dev` (the Debug
+/// configuration in `project.yml`).
 public enum AppInfo {
-  /// The app's version, e.g. "0.1.0". The single source of truth:
-  /// `make-app.sh` extracts this into the bundle's
-  /// `CFBundleShortVersionString`, so the two can't drift.
-  public static let version = "1.0.2"
+  /// The app's version, e.g. "1.0.2". Read from the generated
+  /// `Info.plist` (`CFBundleShortVersionString`), whose source of truth
+  /// is `MARKETING_VERSION` in `project.yml`. The fallback only covers
+  /// contexts with no app bundle, e.g. `swift test` before the Xcode
+  /// project takes over.
+  public static var version: String {
+    Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
+  }
 
-  /// Copyright line. `make-app.sh` extracts this into the bundle's
-  /// `NSHumanReadableCopyright`, which the About panel displays.
-  public static let copyright = "© 2026 Michael Houghton / Depth of Focus Ltd"
+  /// Copyright line, read from the generated `Info.plist`
+  /// (`NSHumanReadableCopyright`); the source of truth is
+  /// `INFOPLIST_KEY_NSHUMREADABLECOPYRIGHT` in `project.yml`.
+  public static var copyright: String {
+    Bundle.main.infoDictionary?["NSHumanReadableCopyright"] as? String ?? ""
+  }
 
   /// Project homepage, linked from the About panel's credits.
   public static let homepageURL = URL(string: "https://github.com/depthoffocus/protem")!

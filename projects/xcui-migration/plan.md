@@ -2,9 +2,9 @@
 
 A plan for migrating code to a more testable form. No other functionality changes.
 
-Status: **Phase 3 complete** (accessibility identifiers and UI-test
-launch hooks; `make test` — 35 tests —, `make build`, and `make lint`
-pass). Phase 4 is next.
+Status: **Phase 4 complete** (XcodeGen project; `make generate`,
+`make test`, `make build`, and `make lint` pass, and the Debug `.app`
+launches and behaves identically to the SwiftPM build). Phase 5 is next.
 
 ## Decisions (agreed)
 
@@ -180,6 +180,30 @@ Introduce injectable dependencies, production defaults unchanged:
   only), both using a fixed `-derivedDataPath`.
 - **Checkpoint:** `make generate && make test` passes; `xcodebuild` Debug
   build launches and behaves identically to the SwiftPM build.
+
+  Done: `project.yml` defines the four targets (`ProtemCore` framework,
+  `Protem` app, `ProtemTests`, `ProtemUITests`), `Debug`/`Release`/`UITest`
+  configurations (`configs:` dictionary), and the `Protem` / `ProtemUITest`
+  schemes. Bundle IDs are per-configuration: Debug → `…protem.dev`
+  (`isDev` via `DEBUG`), Release → `…protem` (prod), UITest →
+  `…protem.uitest` (ad-hoc via `CODE_SIGNING_ALLOWED=NO`, no Apple
+  identity). Version/copyright single source of truth: `MARKETING_VERSION`
+  plus the app target's `info.properties` for
+  `NSHumanReadableCopyright`/`NSHighResolutionCapable` —
+  `INFOPLIST_KEY_` for the latter two is dropped by Xcode's
+  generated-plist pass, so they use `info.properties` (gitignored
+  `.generated/Protem-Info.plist` template); `AppInfo` reads them back
+  from `Bundle.main.infoDictionary`. `LSUIElement`,
+  `LSMinimumSystemVersion=26.0`, and `NSHighResolutionCapable` are all
+  present in the built bundle. Icon: committed generated
+  `Resources/AppIcon.xcassets` from the single hand-maintained
+  `Resources/AppIcon.png` via `scripts/generate-app-icon.sh`.
+  `Protem.xcodeproj` is gitignored; only `project.yml` is committed.
+  `make generate` runs `xcodegen generate`; `make test` runs
+  `xcodebuild test` for `ProtemTests` and `make test-ui` for
+  `ProtemUITests` (UITest configuration), both with a fixed
+  `-derivedDataPath .build/DerivedData`. `make generate && make test`
+  pass, as do `make build`, `make lint`, and a Debug launch smoke test.
 
 ### Phase 5 — UI tests (smoke first, then breadth)
 

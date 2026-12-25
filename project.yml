@@ -1,0 +1,129 @@
+# XcodeGen project definition — the source of truth for the Xcode project.
+# Protem.xcodeproj is generated from this file (`make generate`) and is
+# gitignored; do not hand-edit it.
+#
+# Flavours are per-configuration bundle IDs, which AppInfo keys off:
+#   Debug   -> io.github.depthoffocus.protem.dev    (isDev, via DEBUG)
+#   Release -> io.github.depthoffocus.protem        (prod; unsigned)
+#   UITest  -> io.github.depthoffocus.protem.uitest (test host; isUITest)
+#
+# Version/copyright single source of truth: the build settings below
+# (MARKETING_VERSION -> CFBundleShortVersionString) plus the app
+# target's `info.properties` (NSHumanReadableCopyright,
+# NSHighResolutionCapable). GENERATE_INFOPLIST_FILE expands these into
+# the app's Info.plist (template: the gitignored
+# .generated/Protem-Info.plist), and AppInfo reads them back from
+# Bundle.main.infoDictionary. INFOPLIST_KEY_ for the latter two is
+# dropped by Xcode's generated-plist pass, hence `info.properties`.
+#
+# The app icon is generated from Resources/AppIcon.png by
+# scripts/generate-app-icon.sh into the committed
+# Resources/AppIcon.xcassets; regenerate only when the PNG changes.
+
+name: Protem
+options:
+  bundleIdPrefix: io.github.depthoffocus
+  deploymentTarget:
+    macOS: "26.0"
+  generateEmptyDirectories: true
+  createIntermediateGroups: true
+  xcodeVersion: "16.0"
+
+configs:
+  Debug: debug
+  Release: release
+  UITest: debug
+
+settings:
+  base:
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    SWIFT_VERSION: "5.0"
+    SWIFT_COMPILATION_MODE: wholemodule
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+    CODE_SIGN_IDENTITY: ""
+    GENERATE_INFOPLIST_FILE: YES
+
+targets:
+  ProtemCore:
+    type: framework
+    platform: macOS
+    sources:
+      - Sources/ProtemCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.depthoffocus.protem.core
+        SKIP_INSTALL: YES
+
+  Protem:
+    type: application
+    platform: macOS
+    info:
+      # These two are written via `info.properties` rather than
+      # INFOPLIST_KEY_*: Xcode's generated-plist pass drops them.
+      path: .generated/Protem-Info.plist
+      properties:
+        NSHumanReadableCopyright: "© 2026 Michael Houghton / Depth of Focus Ltd"
+        NSHighResolutionCapable: true
+    sources:
+      - Sources/Protem
+      - path: Resources/AppIcon.xcassets
+        type: folder.assetcatalog
+    dependencies:
+      - target: ProtemCore
+    settings:
+      base:
+        MARKETING_VERSION: "1.0.2"
+        CURRENT_PROJECT_VERSION: "1"
+        INFOPLIST_KEY_LSUIElement: true
+        INFOPLIST_KEY_LSMinimumSystemVersion: "26.0"
+        INFOPLIST_KEY_CFBundleDisplayName: Protem
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.depthoffocus.protem.dev
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+        Release:
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.depthoffocus.protem
+        UITest:
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.depthoffocus.protem.uitest
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+
+  ProtemTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests/ProtemCoreTests
+    dependencies:
+      - target: ProtemCore
+      - target: Protem
+
+  ProtemUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - Tests/ProtemUITests
+    dependencies:
+      - target: Protem
+
+schemes:
+  Protem:
+    build:
+      targets:
+        Protem: all
+    test:
+      targets:
+        - ProtemTests
+      config: Debug
+    run:
+      config: Debug
+
+  ProtemUITest:
+    build:
+      targets:
+        Protem: all
+    test:
+      targets:
+        - ProtemUITests
+      config: UITest
+    run:
+      config: UITest

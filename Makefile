@@ -1,33 +1,45 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-# Known-noise linker warnings to drop entirely.
-LD_NOISE := 'ld: warning: search path .*CommandLineTools.*not found'
+# XcodeGen is the source of truth for the project (project.yml);
+# Protem.xcodeproj is generated. All xcodebuild invocations share one
+# fixed derived-data path so `make clean` removes everything.
+DERIVED_DATA := .build/DerivedData
 
-# Condense build output for agents:
-#  1. drop LD_NOISE lines
-#  2. cut everything after "Command line:" and swallow the wrapped
-#     continuation lines until the next error/warning
-#  3. truncate FixIt(...) blobs down to the plain diagnostic
-
-.PHONY: help build build-unfiltered app app-unfiltered \
-				test test-unfiltered run run-interactive format lint clean
+.PHONY: help generate build build-unfiltered app app-unfiltered \
+				test test-unfiltered test-ui test-ui-unfiltered \
+				run run-interactive format lint clean
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
 
-build:              ## Debug build (condensed output)
-	swift build 2>&1 | scripts/condense-build-noise.sh; exit $${PIPESTATUS[0]}
+generate:           ## Regenerate Protem.xcodeproj from project.yml
+	xcodegen generate
 
-build-unfiltered:   ## Debug build with raw, unfiltered output
-	swift build
+build: generate     ## Debug build (condensed output)
+	xcodebuild -project Protem.xcodeproj -scheme Protem -configuration Debug \
+		-derivedDataPath $(DERIVED_DATA) build 2>&1 | scripts/condense-build-noise.sh; exit $${PIPESTATUS[0]}
 
-test:               ## Run unit tests (condensed output)
-	swift test 2>&1 | scripts/condense-build-noise.sh; exit $${PIPESTATUS[0]}
+build-unfiltered: generate ## Debug build with raw, unfiltered output
+	xcodebuild -project Protem.xcodeproj -scheme Protem -configuration Debug \
+		-derivedDataPath $(DERIVED_DATA) build
 
-test-unfiltered:    ## Run unit tests with raw, unfiltered output
-	swift test
+test: generate      ## Run unit tests (condensed output)
+	xcodebuild -project Protem.xcodeproj -scheme Protem -configuration Debug \
+		-derivedDataPath $(DERIVED_DATA) -only-testing:ProtemTests test 2>&1 | scripts/condense-build-noise.sh; exit $${PIPESTATUS[0]}
+
+test-unfiltered: generate ## Run unit tests with raw, unfiltered output
+	xcodebuild -project Protem.xcodeproj -scheme Protem -configuration Debug \
+		-derivedDataPath $(DERIVED_DATA) -only-testing:ProtemTests test
+
+test-ui: generate   ## Run UI tests against the .uitest flavour (condensed output)
+	xcodebuild -project Protem.xcodeproj -scheme ProtemUITest -configuration UITest \
+		-derivedDataPath $(DERIVED_DATA) -only-testing:ProtemUITests test 2>&1 | scripts/condense-build-noise.sh; exit $${PIPESTATUS[0]}
+
+test-ui-unfiltered: generate ## Run UI tests with raw, unfiltered output
+	xcodebuild -project Protem.xcodeproj -scheme ProtemUITest -configuration UITest \
+		-derivedDataPath $(DERIVED_DATA) -only-testing:ProtemUITests test
 
 app:     ## Same, with raw unfiltered output
 	./scripts/make-app.sh 2>&1 | scripts/condense-build-noise.sh; exit $${PIPESTATUS[0]}
@@ -35,8 +47,8 @@ app:     ## Same, with raw unfiltered output
 app-dev:     ## Same, with raw unfiltered output
 	./scripts/make-app.sh dev 2>&1 | scripts/condense-build-noise.sh; exit $${PIPESTATUS[0]}
 
-run:                ## Build and run (condensed output, exit status preserved)
-	swift run 2>&1 | scripts/condense-build-noise.sh; exit $${PIPESTATUS[0]}
+run: build          ## Build and run the Debug .app
+	open $(DERIVED_DATA)/Build/Products/Debug/Protem.app
 
 format:             ## Auto-format Swift sources
 	swift format --in-place --recursive .

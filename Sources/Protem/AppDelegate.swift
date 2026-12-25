@@ -353,8 +353,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   /// The standard About panel. The name, version, and credits are passed
-  /// explicitly so they show under `swift run` too (no Info.plist); the
-  /// copyright comes from the bundle's `NSHumanReadableCopyright`.
+  /// explicitly (the version comes from `AppInfo`, which reads the
+  /// generated bundle's `CFBundleShortVersionString`).
   @objc private func showAbout() {
     NSApp.activate(ignoringOtherApps: true)
     let credits = NSAttributedString(
