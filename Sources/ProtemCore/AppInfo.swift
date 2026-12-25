@@ -17,6 +17,22 @@ public enum AppInfo {
   /// Project homepage, linked from the About panel's credits.
   public static let homepageURL = URL(string: "https://github.com/depthoffocus/protem")!
 
+  /// Whether this is a UI-test build (bundle ID ending in `.uitest`).
+  /// Checked before `isDev`/`baseName` so test runs never share state
+  /// with either flavour.
+  public static var isUITest: Bool {
+    Bundle.main.bundleIdentifier?.hasSuffix(".uitest") == true
+  }
+
+  /// Whether this was built with `DEBUG` defined (debug build).
+  public static var isDebugBuild: Bool {
+    #if DEBUG
+      return true
+    #else
+      return false
+    #endif
+  }
+
   public static var isDev: Bool {
     #if DEBUG
       return true
@@ -25,9 +41,10 @@ public enum AppInfo {
     #endif
   }
 
-  /// "Protem" or "Protem (dev)" — for UI titles.
+  /// "Protem", "Protem (dev)", or "Protem (uitest)" — for UI titles.
   public static var displayName: String {
-    isDev ? "Protem (dev)" : "Protem"
+    if isUITest { return "Protem (uitest)" }
+    return isDev ? "Protem (dev)" : "Protem"
   }
 
   /// "Protem - v0.1.0" or "Protem (dev) - v0.1.0" — the menu's section
@@ -36,8 +53,12 @@ public enum AppInfo {
     "\(displayName) - v\(version)"
   }
 
-  /// "Protem" or "Protem-dev" — for file-system names.
+  /// "Protem", "Protem-dev", or "Protem-uitest" — for file-system
+  /// names. The `.uitest` flavour gets its own directory even when
+  /// launched without the launch hooks, so a stray test run cannot
+  /// touch real logs.
   public static var baseName: String {
-    isDev ? "Protem-dev" : "Protem"
+    if isUITest { return "Protem-uitest" }
+    return isDev ? "Protem-dev" : "Protem"
   }
 }

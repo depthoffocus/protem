@@ -65,6 +65,7 @@ final class ProfileEditorPane: NSView, NSTextViewDelegate {
     commandScroll.borderType = .bezelBorder
 
     let editor = NSTextView()
+    editor.setAccessibilityIdentifier(AccessibilityID.commandTextView)
     editor.font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
     editor.isEditable = true
     editor.isRichText = false

@@ -98,6 +98,7 @@ final class IconPickerView: NSView {
     button.image = Self.buttonImage(for: symbol, filled: false)
     button.imagePosition = .imageOnly
     button.identifier = NSUserInterfaceItemIdentifier(symbol)
+    button.setAccessibilityIdentifier(AccessibilityID.iconPickerButton(symbol: symbol))
     button.setAccessibilityLabel(symbol)
     button.bezelStyle = .regularSquare
     button.imageScaling = .scaleProportionallyDown

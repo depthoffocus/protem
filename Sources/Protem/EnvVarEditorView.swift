@@ -52,6 +52,7 @@ final class EnvVarEditorView: NSView,
 
   override init(frame frameRect: NSRect) {
     let envTable = EnvTableView()
+    envTable.setAccessibilityIdentifier(AccessibilityID.envTable)
     envTable.headerView = NSTableHeaderView()
     envTable.rowHeight = 24
     envTable.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
@@ -87,6 +88,7 @@ final class EnvVarEditorView: NSView,
     scroll.documentView = envTable
 
     let addButton = NSButton(title: "add new variable", target: nil, action: nil)
+    addButton.setAccessibilityIdentifier(AccessibilityID.envAddButton)
     addButton.isBordered = false
     addButton.contentTintColor = NSColor.linkColor
     addButton.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
@@ -256,6 +258,9 @@ final class EnvVarEditorView: NSView,
         textField.font = NSFont.monospacedSystemFont(
           ofSize: NSFont.smallSystemFontSize, weight: .regular)
         textField.delegate = self
+        textField.setAccessibilityIdentifier(
+          isValue ? AccessibilityID.envValueField(row: row) : AccessibilityID.envNameField(row: row)
+        )
         textField.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(textField)
         view.textField = textField
@@ -268,6 +273,8 @@ final class EnvVarEditorView: NSView,
         cellView = view
       }
       (cellView as? EnvEditorCellView)?.rowIndex = row
+      cellView.textField?.setAccessibilityIdentifier(
+        isValue ? AccessibilityID.envValueField(row: row) : AccessibilityID.envNameField(row: row))
       cellView.textField?.stringValue = isValue ? envVar.value : envVar.name
       cellView.textField?.tag = (isValue ? Self.valueTagBase : Self.nameTagBase) + row
       return cellView
@@ -286,6 +293,7 @@ final class EnvVarEditorView: NSView,
           systemSymbolName: "trash", accessibilityDescription: "Delete variable")?
           .withSymbolConfiguration(config)
         button.imagePosition = .imageOnly
+        button.setAccessibilityIdentifier(AccessibilityID.envDeleteButton(row: row))
         button.isBordered = false
         button.bezelStyle = .regularSquare
         button.contentTintColor = NSColor.secondaryLabelColor
@@ -302,6 +310,7 @@ final class EnvVarEditorView: NSView,
       }
       if let button = cellView.subviews.compactMap({ $0 as? NSButton }).first {
         button.tag = row
+        button.setAccessibilityIdentifier(AccessibilityID.envDeleteButton(row: row))
       }
       return cellView
 

@@ -2,9 +2,9 @@
 
 A plan for migrating code to a more testable form. No other functionality changes.
 
-Status: **Phase 2 complete** (dependency seams introduced in
-`Sources/ProtemCore/Dependencies.swift`; `make test` — 29 tests — and
-`make build` pass). Phase 3 is next.
+Status: **Phase 3 complete** (accessibility identifiers and UI-test
+launch hooks; `make test` — 35 tests —, `make build`, and `make lint`
+pass). Phase 4 is next.
 
 ## Decisions (agreed)
 
@@ -135,6 +135,22 @@ Introduce injectable dependencies, production defaults unchanged:
   they cannot leak into prod.
 - **Checkpoint:** manual smoke test that identifiers appear in Accessibility
   Inspector; `make build` green.
+
+  Done: `accessibilityIdentifier`s on every actionable control via the
+  central `AccessibilityID` catalog in `Sources/Protem/AccessibilityID.swift`
+  (status-bar button, all status-item menu items incl. the Keep-N row and
+  stepper, LogViewer window/text view/search field/filter popups/buttons,
+  ProfilesWindow sidebar/editor/env-var controls, and per-cell icon-picker
+  buttons; table cells re-identify on reuse). Launch hooks are the pure,
+  unit-tested `UITestLaunchHookParser` in
+  `Sources/ProtemCore/UITestLaunchHooks.swift`: `-uiTesting` (or
+  `PROTEM_UI_TESTING=1`) gated on a `.uitest` bundle ID or `DEBUG`, with
+  `-logDirectory`, `-uiTestResetState`, and `-uiTestSeedProfile*` seeding;
+  when enabled, `AppDelegate.main()` uses a suite-scoped defaults store
+  (never `.standard`) and the log-directory override, and `AppInfo`
+  distinguishes the `.uitest` flavour (`Protem-uitest` base name).
+  `make build`, `make test`, and `make lint` pass. The manual Accessibility
+  Inspector smoke test is still outstanding.
 
 ### Phase 4 — XcodeGen project
 

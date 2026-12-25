@@ -12,7 +12,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private let tickInterval: TimeInterval
   private lazy var viewer = LogViewer(logURL: logs.currentLogURL)
   private let defaults: DefaultsStoring
-  private lazy var profiles = ProfilesWindow(defaults: defaults)
+  private let launchHooks: UITestLaunchHooks?
+  private lazy var profiles = ProfilesWindow(defaults: defaults, seed: launchHooks?.seedProfile)
 
   /// Production defaults throughout; tests / future flavours can inject
   /// a fake login-item service, clock, and tick interval instead of
@@ -23,11 +24,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     loginItem: LoginItemService = makeProductionLoginItemService(),
     clock: Clock = SystemClock(),
     tickInterval: TimeInterval = 1,
-    defaults: DefaultsStoring = ProductionDependencies.defaults
+    defaults: DefaultsStoring = ProductionDependencies.defaults,
+    launchHooks: UITestLaunchHooks? = nil
   ) {
     self.defaults = defaults
     self.task = task
-    self.logs = logs
+    // A launch-hook log-directory override replaces the injected
+    // manager's directory (its convenience init uses the flavour
+    // default), keeping the injected defaults store.
+    self.logs =
+      launchHooks?.logDirectory.map { LogManager(directory: $0, defaults: defaults) } ?? logs
+    self.launchHooks = launchHooks
     self.loginItem = loginItem
     self.clock = clock
     self.tickInterval = tickInterval
@@ -68,8 +75,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   ]
 
   static func main() {
+    // UI-test launch hooks, gated inside the parser to `.uitest`
+    // bundle IDs / DEBUG builds. When enabled, state goes to a
+    // suite-scoped defaults store (never `.standard`) and, if given,
+    // a temporary log directory.
+    let hooks = UITestLaunchHookParser.parse(
+      arguments: CommandLine.arguments,
+      environment: ProcessInfo.processInfo.environment,
+      bundleIdentifier: Bundle.main.bundleIdentifier,
+      isDebug: AppInfo.isDebugBuild)
+    var defaults: DefaultsStoring = ProductionDependencies.defaults
+    if let hooks, let suite = UserDefaults(suiteName: hooks.defaultsSuiteName) {
+      if hooks.resetState {
+        for key in ["taskProfiles", "activeProfileID", "logRotationMode"] {
+          suite.removeObject(forKey: key)
+        }
+        suite.synchronize()
+      }
+      defaults = UserDefaultsStore(suite)
+    }
     let app = NSApplication.shared
-    let delegate = AppDelegate()
+    let delegate = AppDelegate(defaults: defaults, launchHooks: hooks)
     app.delegate = delegate
     app.setActivationPolicy(.accessory)
     app.run()
@@ -77,6 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    statusItem.button?.setAccessibilityIdentifier(AccessibilityID.statusItemButton)
     // Refresh the menu-bar icon when the active profile, a profile's
     // icon, or the profile set changes.
     profiles.onStateChanged = { [weak self] in self?.updateStatusImage() }
@@ -144,11 +171,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
 
-    menu.addItem(.sectionHeader(title: AppInfo.headerTitle))
+    let header = NSMenuItem.sectionHeader(title: AppInfo.headerTitle)
+    header.setAccessibilityIdentifier(AccessibilityID.menuHeader)
+    menu.addItem(header)
 
     // Greyed-out status line under the header.
     let status = NSMenuItem(title: statusTitle(), action: nil, keyEquivalent: "")
     status.isEnabled = false
+    status.setAccessibilityIdentifier(AccessibilityID.menuStatus)
     statusMenuItem = status
     menu.addItem(status)
     menu.addItem(.separator())
@@ -157,23 +187,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       title: task.isRunning ? "Stop Task" : "Start Task: \(profiles.activeProfileName)",
       action: #selector(toggleTask), keyEquivalent: "")
     toggle.target = self
+    toggle.setAccessibilityIdentifier(AccessibilityID.menuStartStop)
     menu.addItem(toggle)
 
     let monitor = NSMenuItem(
       title: "Log Monitor…",
       action: #selector(viewLogs), keyEquivalent: "")
     monitor.target = self
+    monitor.setAccessibilityIdentifier(AccessibilityID.menuViewLogs)
     menu.addItem(monitor)
 
     let profilesItem = NSMenuItem(
       title: "Task Profiles…",
       action: #selector(showProfiles), keyEquivalent: "")
     profilesItem.target = self
+    profilesItem.setAccessibilityIdentifier(AccessibilityID.menuProfiles)
     menu.addItem(profilesItem)
     menu.addItem(.separator())
 
     // Log-rotation controls.
-    menu.addItem(.sectionHeader(title: "Log Rotation"))
+    let rotationHeader = NSMenuItem.sectionHeader(title: "Log Rotation")
+    rotationHeader.setAccessibilityIdentifier(AccessibilityID.menuRotationHeader)
+    menu.addItem(rotationHeader)
     let currentMode = logs.rotationMode
     rotationModeItems = []
     for (mode, title) in Self.rotationOptions {
@@ -182,6 +217,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         action: #selector(setRotationMode(_:)), keyEquivalent: "")
       item.target = self
       item.tag = mode.rawValue
+      item.setAccessibilityIdentifier(
+        mode == .reset ? AccessibilityID.menuRotationReset : AccessibilityID.menuRotationNone)
       item.state = (mode == currentMode) ? .on : .off
       rotationModeItems.append(item)
       menu.addItem(item)
@@ -193,20 +230,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       title: "About \(AppInfo.displayName)…",
       action: #selector(showAbout), keyEquivalent: "")
     about.target = self
+    about.setAccessibilityIdentifier(AccessibilityID.menuAbout)
     menu.addItem(about)
 
     let loginItem = NSMenuItem(
       title: "Open at Login",
       action: #selector(toggleLoginItem), keyEquivalent: "")
     loginItem.target = self
+    loginItem.setAccessibilityIdentifier(AccessibilityID.menuLoginItem)
     loginItem.state = loginItem.isEnabled ? .on : .off
     menu.addItem(loginItem)
 
-    menu.addItem(
-      NSMenuItem(
-        title: "Quit",
-        action: #selector(NSApplication.terminate(_:)),
-        keyEquivalent: "q"))
+    let quit = NSMenuItem(
+      title: "Quit",
+      action: #selector(NSApplication.terminate(_:)),
+      keyEquivalent: "q")
+    quit.setAccessibilityIdentifier(AccessibilityID.menuQuit)
+    menu.addItem(quit)
   }
 
   /// Ticks the status line's elapsed time once per second while the menu
@@ -274,6 +314,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     row.onStepped = { [weak self] n in self?.applyKeepCount(n, closeMenu: false) }
     let item = NSMenuItem()
     item.view = row
+    item.setAccessibilityIdentifier(AccessibilityID.menuKeepLogs)
+    row.setAccessibilityIdentifier(AccessibilityID.menuKeepLogs)
     // The item's state drives the row's checkmark (see KeepLogsView.draw).
     item.state = current.keepCount != nil ? .on : .off
     keepLogsRowView = row
@@ -429,6 +471,7 @@ private final class KeepLogsView: NSView {
     stepper.integerValue = keepCount
     stepper.controlSize = .small
     stepper.target = self
+    stepper.setAccessibilityIdentifier(AccessibilityID.menuKeepLogsStepper)
     stepper.action = #selector(stepperChanged(_:))
     stepper.translatesAutoresizingMaskIntoConstraints = false
     addSubview(stepper)

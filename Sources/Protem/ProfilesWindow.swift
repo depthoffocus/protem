@@ -83,7 +83,11 @@ final class ProfilesWindow: NSObject, NSWindowDelegate {
     profiles.first(where: { $0.id == id })?.iconSymbol
   }
 
-  init(defaults: DefaultsStoring = ProductionDependencies.defaults) {
+  /// `seed`, when present (UI-test launch hook only), replaces the
+  /// loaded profiles with a single deterministic profile so tests
+  /// start from known state.
+  init(defaults: DefaultsStoring = ProductionDependencies.defaults, seed: UITestSeedProfile? = nil)
+  {
     self.defaults = defaults
     // Load stored state first so the UI can be seeded with it.
     var loadedProfiles: [TaskProfile] = []
@@ -104,12 +108,21 @@ final class ProfilesWindow: NSObject, NSWindowDelegate {
     if loadedActiveID == nil || !loadedProfiles.contains(where: { $0.id == loadedActiveID }) {
       loadedActiveID = loadedProfiles.first?.id
     }
+    if let seed {
+      loadedProfiles = [
+        TaskProfile(name: seed.name, command: seed.command)
+      ]
+      loadedProfiles[0].environment = seed.environment
+      loadedActiveID = loadedProfiles.first?.id
+      Self.persistSeededProfiles(loadedProfiles, activeID: loadedActiveID, defaults: defaults)
+    }
 
     let win = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 640, height: 460),
       styleMask: [.titled, .closable, .miniaturizable, .resizable],
       backing: .buffered, defer: false)
     win.title = "Task Profiles"
+    win.setAccessibilityIdentifier(AccessibilityID.profilesWindow)
     win.isReleasedWhenClosed = false
     win.minSize = NSSize(width: 500, height: 390)
 
@@ -303,6 +316,21 @@ final class ProfilesWindow: NSObject, NSWindowDelegate {
       n += 1
     }
     return "Profile \(n)"
+  }
+
+  /// Persists a seeded profile set before `self` exists (the seed is
+  /// applied during `init`, before `persist()` can be called).
+  private static func persistSeededProfiles(
+    _ profiles: [TaskProfile], activeID: UUID?, defaults: DefaultsStoring
+  ) {
+    if let data = try? JSONEncoder().encode(profiles) {
+      defaults.set(data, forKey: profilesKey)
+    }
+    if let activeID {
+      defaults.set(activeID.uuidString, forKey: activeKey)
+    } else {
+      defaults.removeObject(forKey: activeKey)
+    }
   }
 
   /// Writes the profiles and the active id to the injected defaults

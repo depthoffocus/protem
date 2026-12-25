@@ -121,6 +121,7 @@ final class LogViewer: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
       contentRect: NSRect(x: 0, y: 0, width: 760, height: 480),
       styleMask: style, backing: .buffered, defer: false)
     win.title = "Task Log"
+    win.setAccessibilityIdentifier(AccessibilityID.logWindow)
     win.isReleasedWhenClosed = false
     // Wide enough to show the filter controls (match type, search field,
     // mode popup, copy button) plus the folder button without
@@ -134,6 +135,7 @@ final class LogViewer: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     let tv = NSTextView()
     tv.isEditable = false
     tv.isRichText = false
+    tv.setAccessibilityIdentifier(AccessibilityID.logTextView)
     tv.font = font
     tv.drawsBackground = true
     tv.backgroundColor = NSColor.textBackgroundColor
@@ -528,6 +530,7 @@ final class LogViewer: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
 
   private func makeFilterBar() -> NSStackView {
     let stack = NSStackView()
+    stack.setAccessibilityIdentifier(AccessibilityID.logFilterBar)
     stack.translatesAutoresizingMaskIntoConstraints = false
     stack.orientation = .horizontal
     stack.alignment = .centerY
@@ -569,6 +572,9 @@ final class LogViewer: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
   ) -> NSButton {
     let button = NSButton()
     button.isBordered = false
+    button.setAccessibilityIdentifier(
+      action == #selector(revealLogFolder)
+        ? AccessibilityID.logRevealInFinderButton : AccessibilityID.logCopyButton)
     button.image = scaledSymbol(symbol, description: description)
     button.imagePosition = .imageOnly
     button.toolTip = toolTip
@@ -583,6 +589,7 @@ final class LogViewer: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     popup.font = Self.controlFont
     popup.addItem(withTitle: "Containing")
     popup.addItem(withTitle: "Starting With")
+    popup.setAccessibilityIdentifier(AccessibilityID.logMatchTypePopup)
     popup.selectItem(at: matchType.rawValue)
     popup.target = self
     popup.action = #selector(matchTypeChanged(_:))
@@ -598,6 +605,7 @@ final class LogViewer: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     // lines it filters read in the same font.
     field.font = font
     field.delegate = self
+    field.setAccessibilityIdentifier(AccessibilityID.logSearchField)
     field.widthAnchor.constraint(equalToConstant: 233).isActive = true
     field.heightAnchor.constraint(equalToConstant: 22).isActive = true
     searchField = field
@@ -611,6 +619,7 @@ final class LogViewer: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     popup.addItem(withTitle: "Highlight Lines")
     popup.addItem(withTitle: "Show Only Lines")
     popup.addItem(withTitle: "Exclude Lines")
+    popup.setAccessibilityIdentifier(AccessibilityID.logFilterModePopup)
     popup.selectItem(at: filterMode.rawValue)
     popup.target = self
     popup.action = #selector(modeChanged(_:))

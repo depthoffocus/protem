@@ -103,6 +103,7 @@ final class ProfileListView: NSView,
 
   override init(frame frameRect: NSRect) {
     let table = NSTableView()
+    table.setAccessibilityIdentifier(AccessibilityID.profileListTable)
     table.style = .sourceList
     table.headerView = nil
     table.usesAlternatingRowBackgroundColors = false
@@ -122,8 +123,11 @@ final class ProfileListView: NSView,
 
     // Buttons below the list: add, remove, activate.
     let plus = NSButton(title: "+", target: nil, action: nil)
+    plus.setAccessibilityIdentifier(AccessibilityID.profileAddButton)
     let minus = NSButton(title: "−", target: nil, action: nil)
+    minus.setAccessibilityIdentifier(AccessibilityID.profileRemoveButton)
     let activate = NSButton(title: "Activate", target: nil, action: nil)
+    activate.setAccessibilityIdentifier(AccessibilityID.profileActivateButton)
     for button in [plus, minus, activate] {
       button.bezelStyle = .rounded
       button.translatesAutoresizingMaskIntoConstraints = false
@@ -247,6 +251,9 @@ final class ProfileListView: NSView,
     }
     cellView.textField?.stringValue = profile.name
     cellView.textField?.tag = row
+    cellView.setAccessibilityIdentifier(AccessibilityID.profileListRow(id: profile.id))
+    cellView.iconButton.setAccessibilityIdentifier(
+      AccessibilityID.profileListIconButton(id: profile.id))
     cellView.iconButton.tag = row
     cellView.iconButton.image = ProfileIcons.image(
       for: profile.iconSymbol, filled: false, pointSize: 13,
@@ -333,6 +340,7 @@ final class ProfileCellView: NSTableCellView {
   override init(frame frameRect: NSRect) {
     super.init(frame: frameRect)
     let textField = NSTextField(labelWithString: "")
+    textField.setAccessibilityLabel("Profile name")
     // Editable so a double-click renames in place; a single click
     // only selects the row.
     textField.isEditable = true
