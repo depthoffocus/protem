@@ -6,15 +6,18 @@ This repository contains Protem, a macOS menu-bar SwiftPM app that starts/stops 
 
 The project root is the directory containing the file `AGENTS.md`. 
 
-In Sources/Protem: 
-- `AppDelegate.swift` is the menu
+In Sources/ProtemCore: 
 - `TaskController.swift` manages the long-running task process
+- `TaskProfile.swift` describes a single task profile
 - `LogManager.swift` manages log rotation
 - `LogBuffer.swift` stores the log as complete lines
+
+In Sources/Protem: 
+- `AppDelegate.swift` is the menu
 - `LogViewer.swift` provides a tailing log view, rendered from the LogBuffer
 - `ProfilesWindow.swift` provides the profile editor
 
-ProfilesWindow is composed of these main panes/views (class names mean source files):
+ProfilesWindow is composed of these main panes/views (class names mean further Sources/Protem files):
 
 ```
 ProfilesWindow          — owns [TaskProfile], activeID, persistence
