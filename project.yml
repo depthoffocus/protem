@@ -54,6 +54,12 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.depthoffocus.protem.core
         SKIP_INSTALL: YES
+      configs:
+        UITest:
+          # Match the app's ad-hoc test-flavour signing (see Protem).
+          CODE_SIGNING_ALLOWED: YES
+          CODE_SIGNING_REQUIRED: NO
+          CODE_SIGN_IDENTITY: "-"
 
   Protem:
     type: application
@@ -87,6 +93,12 @@ targets:
         UITest:
           PRODUCT_BUNDLE_IDENTIFIER: io.github.depthoffocus.protem.uitest
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+          # Ad-hoc signing only for the test flavour: macOS Gatekeeper
+          # kills unsigned test runners ("damaged and can't be opened").
+          # Release/prod stays unsigned (see the base settings above).
+          CODE_SIGNING_ALLOWED: YES
+          CODE_SIGNING_REQUIRED: NO
+          CODE_SIGN_IDENTITY: "-"
 
   ProtemTests:
     type: bundle.unit-test
@@ -104,6 +116,12 @@ targets:
       - Tests/ProtemUITests
     dependencies:
       - target: Protem
+    settings:
+      configs:
+        UITest:
+          CODE_SIGNING_ALLOWED: YES
+          CODE_SIGNING_REQUIRED: NO
+          CODE_SIGN_IDENTITY: "-"
 
 schemes:
   Protem:

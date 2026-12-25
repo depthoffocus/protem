@@ -2,9 +2,8 @@
 
 A plan for migrating code to a more testable form. No other functionality changes.
 
-Status: **Phase 4 complete** (XcodeGen project; `make generate`,
-`make test`, `make build`, and `make lint` pass, and the Debug `.app`
-launches and behaves identically to the SwiftPM build). Phase 5 is next.
+Status: **Phase 5 complete** (`make test-ui` green — 9 UI tests on
+the `.uitest` flavour). Phase 6 is next.
 
 ## Decisions (agreed)
 
@@ -217,6 +216,28 @@ Introduce injectable dependencies, production defaults unchanged:
 - Each test tears down: stop the task, reset seeded defaults/temp dirs.
 - **Checkpoint:** `make test-ui` green on a clean launch; verify no real
   `UserDefaults` or `~/Library/Protem*` state was touched.
+
+  Done: `Tests/ProtemUITests/ProtemUITests.swift` now holds 9 tests —
+  smoke (add profile → set command → activate → Start → log shows
+  output → Stop), env vars passed to the task, log rotation (`reset`
+  clears, `none` appends, verified against the log file), stop/kill
+  escalation against a TERM-ignoring loop, icon picking, log search
+  with Show-Only/Exclude filtering, add/activate/remove persistence
+  across relaunch, and a `.uitest`-flavour isolation check. Every
+  launch passes `-uiTesting` + `-uiTestResetState` plus a per-test
+  temporary `-logDirectory`; `tearDown` stops any running task and
+  removes the temp dir, and assertions wait on accessibility-tree
+  state only. Task commands that assert through the log viewer `sleep
+  3` before emitting output, so the viewer is following the file when
+  the line arrives (`LogViewer.loadInitial()` drops everything before
+  the first newline). Two fixes landed alongside: `DERIVED_DATA`
+  moved out of `~/Documents` to `~/Library/Developer/Xcode/DerivedData/Protem`
+  (ad-hoc-signed binaries launched from `~/Documents` triggered TCC
+  prompts that interrupted tests), and ad-hoc signing is enabled only
+  for the `UITest` configuration (`Protem`, `ProtemCore`,
+  `ProtemUITests`) — unsigned runners were killed with "damaged and
+  can't be opened"; Release/prod stays unsigned. `make test-ui`,
+  `make test`, and `make lint` pass.
 
 ### Phase 6 — Retire SwiftPM, finish distribution
 
