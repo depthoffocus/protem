@@ -10,9 +10,10 @@ SHELL := /bin/bash
 # is imported from the environment by make.
 DERIVED_DATA := $(HOME)/Library/Developer/Xcode/DerivedData/Protem
 
-.PHONY: help generate build build-unfiltered app app-unfiltered \
+.PHONY: help generate build build-unfiltered \
+				app app-unfiltered app-dev app-dev-unfiltered \
 				test test-unfiltered test-ui test-ui-unfiltered \
-				run run-interactive format lint clean
+				run format lint clean
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -45,11 +46,30 @@ test-ui-unfiltered: generate ## Run UI tests with raw, unfiltered output
 	xcodebuild -project Protem.xcodeproj -scheme ProtemUITest -configuration UITest \
 		-derivedDataPath $(DERIVED_DATA) -only-testing:ProtemUITests test
 
-app:     ## Same, with raw unfiltered output
-	./scripts/make-app.sh 2>&1 | scripts/condense-build-noise.sh; exit $${PIPESTATUS[0]}
+# Distribution builds: xcodebuild produces the .app (Debug arm64 for
+# dev, Release arm64 for prod); scripts/package-app.sh only copies
+# it into release/ and zips it.
+app: generate       ## Release (arm64) build + .app bundle + zip (condensed output)
+	xcodebuild -project Protem.xcodeproj -scheme Protem -configuration Release \
+		-derivedDataPath $(DERIVED_DATA) \
+		ARCHS="arm64" ONLY_ACTIVE_ARCH=YES build 2>&1 | scripts/condense-build-noise.sh; exit $${PIPESTATUS[0]}
+	./scripts/package-app.sh prod $(DERIVED_DATA)/Build/Products/Release/Protem.app
 
-app-dev:     ## Same, with raw unfiltered output
-	./scripts/make-app.sh dev 2>&1 | scripts/condense-build-noise.sh; exit $${PIPESTATUS[0]}
+app-unfiltered: generate ## Release (arm64) build + .app bundle + zip (raw output)
+	xcodebuild -project Protem.xcodeproj -scheme Protem -configuration Release \
+		-derivedDataPath $(DERIVED_DATA) \
+		ARCHS="arm64" ONLY_ACTIVE_ARCH=YES build
+	./scripts/package-app.sh prod $(DERIVED_DATA)/Build/Products/Release/Protem.app
+
+app-dev: generate   ## Debug build + .app bundle + zip (condensed output)
+	xcodebuild -project Protem.xcodeproj -scheme Protem -configuration Debug \
+		-derivedDataPath $(DERIVED_DATA) build 2>&1 | scripts/condense-build-noise.sh; exit $${PIPESTATUS[0]}
+	./scripts/package-app.sh dev $(DERIVED_DATA)/Build/Products/Debug/Protem.app
+
+app-dev-unfiltered: generate ## Debug build + .app bundle + zip (raw output)
+	xcodebuild -project Protem.xcodeproj -scheme Protem -configuration Debug \
+		-derivedDataPath $(DERIVED_DATA) build
+	./scripts/package-app.sh dev $(DERIVED_DATA)/Build/Products/Debug/Protem.app
 
 run: build          ## Build and run the Debug .app
 	open $(DERIVED_DATA)/Build/Products/Debug/Protem.app

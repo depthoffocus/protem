@@ -48,7 +48,7 @@ public struct UITestLaunchHooks: Equatable {
 
 public enum UITestLaunchHookParser {
   /// Launch argument enabling the hooks, or the `PROTEM_UI_TESTING=1`
-  /// environment equivalent (for manual / `swift run` launches).
+  /// environment equivalent (for manual `make run` launches).
   public static let enableArgument = "-uiTesting"
   public static let enableEnvironmentKey = "PROTEM_UI_TESTING"
 

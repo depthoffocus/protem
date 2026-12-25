@@ -1,22 +1,22 @@
 import Foundation
 
 /// Central build-flavor info: whether this is a dev build and the app's
-/// display names. A debug build (`swift run`) counts as dev; a release
+/// display names. A debug build counts as dev; a release
 /// build is dev when its bundle ID ends in `.dev` (the Debug
 /// configuration in `project.yml`).
 public enum AppInfo {
   /// The app's version, e.g. "1.0.2". Read from the generated
   /// `Info.plist` (`CFBundleShortVersionString`), whose source of truth
   /// is `MARKETING_VERSION` in `project.yml`. The fallback only covers
-  /// contexts with no app bundle, e.g. `swift test` before the Xcode
-  /// project takes over.
+  /// contexts with no app bundle, e.g. unit tests running the
+  /// ProtemCore framework directly.
   public static var version: String {
     Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
   }
 
   /// Copyright line, read from the generated `Info.plist`
-  /// (`NSHumanReadableCopyright`); the source of truth is
-  /// `INFOPLIST_KEY_NSHUMREADABLECOPYRIGHT` in `project.yml`.
+  /// (`NSHumanReadableCopyright`); the source of truth is the app
+  /// target's `info.properties` in `project.yml`.
   public static var copyright: String {
     Bundle.main.infoDictionary?["NSHumanReadableCopyright"] as? String ?? ""
   }

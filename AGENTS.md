@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This repository contains Protem, a macOS menu-bar SwiftPM app that starts/stops long-running shell tasks and logs output to a rotating file, with a log-tailing viewer, and an editor for task profiles. 
+This repository contains Protem, a macOS menu-bar app that starts/stops long-running shell tasks and logs output to a rotating file, with a log-tailing viewer, and an editor for task profiles. The Xcode project is generated from `project.yml` by XcodeGen (`make generate`); builds use `xcodebuild`. 
 
 ## Key files:
 
@@ -46,15 +46,16 @@ both the incremental and full-render paths.
 | Target              | Purpose                                                |
 |---------------------|--------------------------------------------------------|
 | `make build`        | Debug build                                            |
-| `make run`          | Build and run the app (instead of `swift run`)        |
-| `make test`          | Run unit tests                                        |
-| `make app`          | Release build + `.app` bundle                          |
-| `make app-dev`      | Dev Release build + `.app` bundle                      |
+| `make run`          | Build and run the Debug `.app`                        |
+| `make test`          | Run unit tests (`xcodebuild test`, `ProtemTests`)    |
+| `make test-ui`      | Run UI tests (`xcodebuild test`, `ProtemUITests`)    |
+| `make app`          | Release (arm64) build + `.app` bundle + zip           |
+| `make app-dev`      | Debug (arm64) build + `.app` bundle + zip             |
 | `make format`       | Auto-format sources (`swift format --in-place`)        |
 | `make lint`         | Check formatting without changes; non-zero exit on violations |
-| `make clean`        | Remove `.build`                                        |
+| `make clean`        | Remove derived data and `release/*`                   |
 
-`make build`, `make run` and `make test` have an `-unfiltered` variant (e.g. `make build-unfiltered`)
+`make build`, `make test`, `make test-ui`, `make app`, and `make app-dev` have an `-unfiltered` variant (e.g. `make build-unfiltered`)
 that shows raw tool output. Use the unfiltered versions only if you need full diagnostics.
 
 ## Rules
@@ -65,8 +66,8 @@ that shows raw tool output. Use the unfiltered versions only if you need full di
 ## Build flavors (dev vs prod)
 
 The `.app` can be built in a dev build (bundle identifier `io.github.depthoffocus.protem.dev`) or
-a production build (`io.github.depthoffocus.protem`). Production builds are universal binaries.
-- **Keep the two flavors isolated so dev and prod can run side by side.** They are distinguished by `AppInfo.isDev` (any debug build, or a release build whose bundle ID ends in `.dev`, as set by `make-app.sh dev`), and that keeps their `UserDefaults` separate (different bundle identifiers) and their log directories separate (`AppInfo.baseName` → `Protem` vs `Protem-dev`). Don't hardcode the app or log names, or otherwise collapse the distinction between the flavors.
+a production build (`io.github.depthoffocus.protem`). Both flavours are Apple Silicon only (arm64).
+- **Keep the two flavors isolated so dev and prod can run side by side.** They are distinguished by `AppInfo.isDev` (any debug build, or a release build whose bundle ID ends in `.dev`, as set by the Debug configuration in `project.yml`, used by `make app-dev`), and that keeps their `UserDefaults` separate (different bundle identifiers) and their log directories separate (`AppInfo.baseName` → `Protem` vs `Protem-dev`). Don't hardcode the app or log names, or otherwise collapse the distinction between the flavors.
 
 ## Deployment target
 

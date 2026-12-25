@@ -2,8 +2,9 @@
 
 A plan for migrating code to a more testable form. No other functionality changes.
 
-Status: **Phase 5 complete** (`make test-ui` green — 9 UI tests on
-the `.uitest` flavour). Phase 6 is next.
+Status: **Phase 6 complete** — SwiftPM retired; `make app` / `make
+app-dev` build via `xcodebuild` and zip the built `.app`. Phase 6
+acceptance passes (see its Done note).
 
 ## Decisions (agreed)
 
@@ -257,6 +258,29 @@ Introduce injectable dependencies, production defaults unchanged:
   the Phase 0 baseline (`LSMinimumSystemVersion` `26.0`);
   `codesign -dv` confirms prod is unsigned; dev and prod run side by side
   with separate state.
+
+  Done: `make build` / `make run` / `make test` / `make test-ui` all run
+  via `xcodebuild` (as in Phase 4); `make app` now builds an arm64
+  Release `.app` (`ARCHS=arm64`, `ONLY_ACTIVE_ARCH=YES`) and `make
+  app-dev` a Debug arm64 `.app`, both via `xcodebuild -scheme Protem`,
+  then `scripts/package-app.sh` only copies the built `.app` into
+  `release/` and zips it as `protem[-dev]-<version>.zip` (version read
+  from the built bundle's `Info.plist`, i.e. `MARKETING_VERSION`).
+  `Package.swift` and `scripts/make-app.sh` are deleted; no remaining
+  `swift build` / `swift test` / `swift run` paths. `make clean` still
+  removes derived data (now `$(HOME)/Library/Developer/Xcode/DerivedData/Protem`)
+  plus any legacy `.build` and `release/*`. Verified: `make lint`, `make
+  test` (unit), `make test-ui` (9 tests), `make app-dev`, `make app`
+  all pass; prod `Info.plist` matches the Phase 0 baseline
+  (`LSMinimumSystemVersion` `26.0`, `LSUIElement`,
+  `NSHighResolutionCapable`, version `1.0.2`, bundle ID
+  `io.github.depthoffocus.protem`; dev is `…protem.dev`); `codesign -dv`
+  on prod matches the old SwiftPM baseline — linker-embedded hash only
+  (`Info.plist=not bound`, no sealed resources), no codesign pass, unlike
+  the real ad-hoc-signed `.uitest` flavour; both flavours are thin
+  arm64; zips have the `.app` at top level. `AGENTS.md` was updated
+  (targets table, flavour / arch notes); `README.md` was not edited
+  (per rules).
 
 ## Risks and mitigations
 
