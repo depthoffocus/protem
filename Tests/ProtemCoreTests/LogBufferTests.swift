@@ -71,11 +71,17 @@ final class LogBufferTests: XCTestCase {
     XCTAssertEqual(buffer.lines.count, 2)
   }
 
-  func testLoadInitialDropsPartialFirstLine() {
+  func testLoadInitialKeepsFirstLine() {
     let buffer = LogBuffer()
-    buffer.loadInitial(Data("mid-li...".utf8))
     buffer.loadInitial(Data("partial first\nsecond\n".utf8))
-    XCTAssertEqual(buffer.lines.map(\.text), ["second"])
+    XCTAssertEqual(buffer.lines.map(\.text), ["partial first", "second"])
+  }
+
+  func testLoadInitialKeepsUnterminatedFirstLineAsPending() {
+    let buffer = LogBuffer()
+    buffer.loadInitial(Data("only line".utf8))
+    XCTAssertTrue(buffer.lines.isEmpty)
+    XCTAssertEqual(buffer.pendingPartial, "only line")
   }
 
   func testAppendLineBypassesSplitting() {

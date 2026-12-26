@@ -109,19 +109,14 @@ public final class LogBuffer {
     nextID += 1
   }
 
-  /// Replaces all content with `data` as a fresh log tail: everything
-  /// before the first newline is dropped, since the tail may begin
-  /// mid-line.
+  /// Replaces all content with `data` as a fresh log tail. Content
+  /// before the first newline is kept: it may be a partial line when
+  /// the tail was cut mid-line, but dropping it would lose a
+  /// complete first line whenever the viewer opens after the task
+  /// has already written (and possibly finished).
   public func loadInitial(_ data: Data) {
     reset()
-    guard let firstNewline = data.firstIndex(of: 0x0A) else {
-      pending = data
-      return
-    }
-    let rest = data[data.index(after: firstNewline)...]
-    if !rest.isEmpty {
-      append(Data(rest))
-    }
+    append(data)
   }
 
   /// Clears all content. Sequence numbers keep counting, so line ids
