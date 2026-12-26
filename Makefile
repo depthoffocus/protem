@@ -3,12 +3,9 @@ SHELL := /bin/bash
 
 # XcodeGen is the source of truth for the project (project.yml);
 # Protem.xcodeproj is generated. All xcodebuild invocations share one
-# fixed derived-data path so `make clean` removes everything.
-# Keep DerivedData out of the project: the project lives under
-# ~/Documents, and ad-hoc-signed test binaries launched from there
-# trigger TCC file-access prompts that interrupt UI tests. $(HOME)
-# is imported from the environment by make.
-DERIVED_DATA := $(HOME)/Library/Developer/Xcode/DerivedData/Protem
+# fixed derived-data path under .build/ so `make clean` removes
+# everything with a single `rm -rf .build`.
+DERIVED_DATA := .build/DerivedData
 
 .PHONY: help generate build build-unfiltered \
 				app app-unfiltered app-dev app-dev-unfiltered \
@@ -81,4 +78,4 @@ lint:               ## Check formatting without modifying files
 	swift format lint --recursive --strict .
 
 clean:              ## Remove build artifacts
-	rm -rf $(DERIVED_DATA); rm -rf .build; rm -rf release/*
+	rm -rf .build; rm -rf release/*

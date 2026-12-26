@@ -4,7 +4,7 @@
 ![Screenshot of all main windows of the app](docs/protem-screenshot.png)
 
 
-**Protem** (*pro tempore*, “*for the time being*") is a Mac menu bar utility for running ad-hoc servers and other long-running tasks as shell scripts (in `/bin/sh`). The current version is a universal binary for both Intel and Apple Silicon Macs.
+**Protem** (*pro tempore*, “*for the time being*") is a Mac menu bar utility for running ad-hoc servers and other long-running tasks as shell scripts (in `/bin/sh`). From version 1.0.3 this is an Apple Silicon app targeting macOS 26 and above.
     
 You may find it useful if you are tinkering with different LLM servers, running web servers etc.; really any daemon or long-running task you need to play with for a bit before you create a LaunchAgent task to keep it around for the long term.  
   
