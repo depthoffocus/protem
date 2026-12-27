@@ -66,7 +66,7 @@ I wanted a tool that would allow me to tinker more quickly, where I would not ac
   
 That presented an opportunity to do some desktop app development with local AI. I am familiar with macOS and experienced as a coder, but have never done any Swift development, so at the time of writing this app was written essentially entirely by [Qwen 3.8 27B](https://huggingface.co/Qwen/Qwen3.8-27B) and [Muse Glimmer 1.5](https://dev.meta.ai/docs/muse-glimmer) on an M1 Max running in [Splash](https://inco.ai/products/#splash) thanks to Erik Paperniuk’s outstanding [M1/M2 fork](https://paperniuk.com), using the Zed editor and its coding agent.   
   
-This was a human-in-the-loop process rather than a one-shot prompt. Qwen acquits itself surprisingly well for this kind of work. The code is a bit rough around the edges, and there are no unit tests or GUI tests at this point, but I am not really looking to run this as an open source project or accept PRs in general.
+This was a human-in-the-loop process rather than a one-shot prompt. The app was initially built with Qwen and migrated to `xcodebuild` with unit and XCUI tests by Muse Glimmer. The code is a bit rough around the edges, but I am not really looking to run this as an open source project or accept PRs in general.
   
 I may make improvements or add things as I need them. But you should feel free to take the code and adapt it, or ask your AI to do that for you. If you think there is a change I really should look at, fork it and @ me.
 
